@@ -517,9 +517,10 @@ export function ChatPanel({
               const parent = msg.replyToId
                 ? messagesById.get(msg.replyToId)
                 : undefined;
-              const mediaKind = msg.mediaKind && msg.mediaKind !== "text" ? msg.mediaKind : null;
+              const mediaKind =
+                msg.mediaKind && msg.mediaKind !== "text" ? msg.mediaKind : undefined;
               const showCaption =
-                Boolean(mediaKind) &&
+                mediaKind != null &&
                 msg.body.trim().length > 0 &&
                 !isDefaultMediaCaption(msg.body, mediaKind);
               return (
