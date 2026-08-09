@@ -2,12 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Search, Sticker, X } from "lucide-react";
 import {
-  downloadTenorGif,
-  fetchFeaturedTenorGifs,
-  isTenorConfigured,
-  searchTenorGifs,
-  type TenorGifResult,
-} from "../../lib/tenorGifs";
+  downloadChatGif,
+  isGifSearchConfigured,
+  searchChatGifs,
+  type ChatGifResult,
+} from "../../lib/chatGifs";
 
 interface ChatGifPickerProps {
   disabled?: boolean;
@@ -17,7 +16,7 @@ interface ChatGifPickerProps {
 export function ChatGifPicker({ disabled = false, onPick }: ChatGifPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<TenorGifResult[]>([]);
+  const [results, setResults] = useState<ChatGifResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [pickingId, setPickingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +26,7 @@ export function ChatGifPicker({ disabled = false, onPick }: ChatGifPickerProps) 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const configured = isTenorConfigured();
+  const configured = isGifSearchConfigured();
 
   const updatePanelPos = () => {
     const button = buttonRef.current;
@@ -84,8 +83,7 @@ export function ChatGifPicker({ disabled = false, onPick }: ChatGifPickerProps) 
     const handle = window.setTimeout(() => {
       setLoading(true);
       setError(null);
-      const run = query.trim() ? searchTenorGifs(query) : fetchFeaturedTenorGifs();
-      void run
+      void searchChatGifs(query)
         .then((rows) => {
           if (!cancelled) setResults(rows);
         })
@@ -106,12 +104,12 @@ export function ChatGifPicker({ disabled = false, onPick }: ChatGifPickerProps) 
     };
   }, [open, query, configured]);
 
-  const pick = async (gif: TenorGifResult) => {
+  const pick = async (gif: ChatGifResult) => {
     if (pickingId) return;
     setPickingId(gif.id);
     setError(null);
     try {
-      const blob = await downloadTenorGif(gif.gifUrl);
+      const blob = await downloadChatGif(gif.gifUrl);
       await onPick(blob);
       close();
     } catch (err) {
@@ -172,11 +170,13 @@ export function ChatGifPicker({ disabled = false, onPick }: ChatGifPickerProps) 
 
             {!configured ? (
               <p className="px-3 py-4 text-[12px] leading-relaxed text-text-muted">
-                Per la ricerca GIF aggiungi{" "}
-                <code className="text-text-secondary">VITE_TENOR_API_KEY</code> in{" "}
-                <code className="text-text-secondary">.env</code> (chiave Tenor /
-                Google Cloud) e riavvia l&apos;app. Puoi comunque caricare una GIF
-                dal dispositivo.
+                Per la ricerca GIF aggiungi in{" "}
+                <code className="text-text-secondary">.env</code> la chiave{" "}
+                <code className="text-text-secondary">VITE_GIPHY_API_KEY</code>{" "}
+                (Giphy) oppure{" "}
+                <code className="text-text-secondary">VITE_TENOR_API_KEY</code>{" "}
+                (Tenor), poi riavvia l&apos;app. Puoi comunque caricare una GIF dal
+                dispositivo.
               </p>
             ) : (
               <div className="max-h-[280px] overflow-y-auto p-2">
