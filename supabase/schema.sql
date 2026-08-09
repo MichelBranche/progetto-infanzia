@@ -409,17 +409,45 @@ create table if not exists public.chat_members (
   conversation_id uuid not null references public.chat_conversations (id) on delete cascade,
   user_id uuid not null references public.cloud_profiles (id) on delete cascade,
   joined_at timestamptz not null default now(),
+  last_read_at timestamptz,
   primary key (conversation_id, user_id)
 );
 
 create index if not exists chat_members_user_idx on public.chat_members (user_id);
+create index if not exists chat_members_last_read_idx
+  on public.chat_members (conversation_id, last_read_at);
 
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.chat_conversations (id) on delete cascade,
   sender_id uuid not null references public.cloud_profiles (id) on delete cascade,
   body text not null check (char_length(trim(body)) between 1 and 2000),
-  created_at timestamptz not null default now()
+  reply_to_id uuid references public.chat_messages (id) on delete set null,
+  media_kind text not null default 'text'
+    check (media_kind in ('text', 'image', 'gif', 'audio')),
+  media_path text,
+  media_mime text,
+  media_bytes integer
+    check (media_bytes is null or (media_bytes > 0 and media_bytes <= 8388608)),
+  media_duration_ms integer
+    check (media_duration_ms is null or (media_duration_ms > 0 and media_duration_ms <= 180000)),
+  created_at timestamptz not null default now(),
+  constraint chat_messages_media_consistency check (
+    (
+      media_kind = 'text'
+      and media_path is null
+      and media_mime is null
+      and media_bytes is null
+      and media_duration_ms is null
+    )
+    or (
+      media_kind in ('image', 'gif', 'audio')
+      and media_path is not null
+      and char_length(trim(media_path)) between 8 and 400
+      and media_mime is not null
+      and char_length(trim(media_mime)) between 3 and 100
+    )
+  )
 );
 
 create index if not exists chat_messages_conversation_created_idx
@@ -623,7 +651,16 @@ begin
 end;
 $$;
 
-create or replace function public.send_chat_message(conv_id uuid, message_body text)
+create or replace function public.send_chat_message(
+  conv_id uuid,
+  message_body text,
+  reply_to uuid default null,
+  p_media_kind text default 'text',
+  p_media_path text default null,
+  p_media_mime text default null,
+  p_media_bytes integer default null,
+  p_media_duration_ms integer default null
+)
 returns public.chat_messages
 language plpgsql
 security definer
@@ -631,15 +668,94 @@ set search_path = public
 as $$
 declare
   me uuid := auth.uid();
-  trimmed text := trim(message_body);
+  trimmed text := trim(coalesce(message_body, ''));
+  kind text := lower(trim(coalesce(p_media_kind, 'text')));
+  path text := nullif(trim(coalesce(p_media_path, '')), '');
+  mime text := nullif(trim(coalesce(p_media_mime, '')), '');
   msg_row public.chat_messages;
+  expected_prefix text;
 begin
   if me is null then raise exception 'Non autenticato'; end if;
-  if char_length(trimmed) < 1 or char_length(trimmed) > 2000 then
-    raise exception 'Messaggio non valido';
+  if not public.is_chat_member(conv_id) then
+    raise exception 'Non sei in questa conversazione';
   end if;
-  if not public.is_chat_member(conv_id) then raise exception 'Non sei in questa conversazione'; end if;
-  insert into public.chat_messages (conversation_id, sender_id, body) values (conv_id, me, trimmed) returning * into msg_row;
+
+  if kind not in ('text', 'image', 'gif', 'audio') then
+    raise exception 'Tipo media non valido';
+  end if;
+
+  if kind = 'text' then
+    if char_length(trimmed) < 1 or char_length(trimmed) > 2000 then
+      raise exception 'Messaggio non valido';
+    end if;
+    if path is not null or mime is not null or p_media_bytes is not null or p_media_duration_ms is not null then
+      raise exception 'Messaggio testo non può avere allegati';
+    end if;
+  else
+    if path is null or mime is null then
+      raise exception 'Allegato mancante';
+    end if;
+    if char_length(trimmed) > 2000 then
+      raise exception 'Didascalia troppo lunga';
+    end if;
+    if trimmed = '' then
+      trimmed := case kind
+        when 'image' then 'Foto'
+        when 'gif' then 'GIF'
+        else 'Messaggio vocale'
+      end;
+    end if;
+    if p_media_bytes is not null and (p_media_bytes <= 0 or p_media_bytes > 8388608) then
+      raise exception 'File troppo grande';
+    end if;
+    if kind = 'audio' then
+      if p_media_duration_ms is not null
+         and (p_media_duration_ms <= 0 or p_media_duration_ms > 180000) then
+        raise exception 'Vocale troppo lungo (max 3 minuti)';
+      end if;
+      if mime not in ('audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav') then
+        raise exception 'Formato audio non supportato';
+      end if;
+    elsif kind = 'gif' then
+      if mime <> 'image/gif' then
+        raise exception 'GIF non valida';
+      end if;
+      if p_media_duration_ms is not null then
+        raise exception 'Durata non ammessa per questo media';
+      end if;
+    else
+      if mime not in ('image/jpeg', 'image/png', 'image/webp') then
+        raise exception 'Immagine non supportata';
+      end if;
+      if p_media_duration_ms is not null then
+        raise exception 'Durata non ammessa per questo media';
+      end if;
+    end if;
+
+    expected_prefix := conv_id::text || '/' || me::text || '/';
+    if position(expected_prefix in path) <> 1 then
+      raise exception 'Percorso allegato non valido';
+    end if;
+  end if;
+
+  if reply_to is not null then
+    if not exists (
+      select 1 from public.chat_messages m
+      where m.id = reply_to and m.conversation_id = conv_id
+    ) then
+      raise exception 'Messaggio di risposta non valido';
+    end if;
+  end if;
+
+  insert into public.chat_messages (
+    conversation_id, sender_id, body, reply_to_id,
+    media_kind, media_path, media_mime, media_bytes, media_duration_ms
+  )
+  values (
+    conv_id, me, trimmed, reply_to,
+    kind, path, mime, p_media_bytes, p_media_duration_ms
+  )
+  returning * into msg_row;
   update public.chat_conversations set updated_at = now() where id = conv_id;
   return msg_row;
 end;
@@ -660,6 +776,27 @@ begin
       from public.watch_party_rooms r
       where upper(r.code) = c.watch_party_code
     );
+end;
+$$;
+
+create or replace function public.mark_chat_read(conv_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Non autenticato'; end if;
+  if not public.is_chat_member(conv_id) then
+    raise exception 'Non sei in questa conversazione';
+  end if;
+
+  update public.chat_members
+  set last_read_at = greatest(coalesce(last_read_at, '-infinity'::timestamptz), now())
+  where conversation_id = conv_id
+    and user_id = me;
 end;
 $$;
 
@@ -684,15 +821,51 @@ begin
         c.watch_party_code,
         c.updated_at,
         (
-          select json_build_object('id', m.id, 'body', m.body, 'sender_id', m.sender_id, 'created_at', m.created_at)
-          from public.chat_messages m where m.conversation_id = c.id order by m.created_at desc limit 1
+          select json_build_object(
+            'id', m.id,
+            'body', m.body,
+            'sender_id', m.sender_id,
+            'created_at', m.created_at,
+            'media_kind', m.media_kind
+          )
+          from public.chat_messages m
+          where m.conversation_id = c.id
+          order by m.created_at desc
+          limit 1
         ) as last_message,
         (select count(*)::int from public.chat_members cm2 where cm2.conversation_id = c.id) as member_count,
         (
-          select json_build_object('user_id', p.id, 'display_name', p.display_name, 'avatar_url', p.avatar_url, 'friend_code', p.friend_code)
+          select count(*)::int
+          from public.chat_messages m
+          where m.conversation_id = c.id
+            and m.sender_id <> me
+            and m.created_at > coalesce(cm.last_read_at, '-infinity'::timestamptz)
+        ) as unread_count,
+        cm.last_read_at as my_last_read_at,
+        (
+          case
+            when c.kind = 'direct' then (
+              select cm_peer.last_read_at
+              from public.chat_members cm_peer
+              where cm_peer.conversation_id = c.id
+                and cm_peer.user_id <> me
+              limit 1
+            )
+            else null
+          end
+        ) as peer_last_read_at,
+        (
+          select json_build_object(
+            'user_id', p.id,
+            'display_name', p.display_name,
+            'avatar_url', p.avatar_url,
+            'friend_code', p.friend_code
+          )
           from public.chat_direct_pairs dp
-          join public.cloud_profiles p on p.id = case when dp.user_a = me then dp.user_b else dp.user_a end
-          where dp.conversation_id = c.id limit 1
+          join public.cloud_profiles p
+            on p.id = case when dp.user_a = me then dp.user_b else dp.user_a end
+          where dp.conversation_id = c.id
+          limit 1
         ) as direct_peer
       from public.chat_conversations c
       join public.chat_members cm on cm.conversation_id = c.id
@@ -732,7 +905,10 @@ begin
   from public.chat_conversations
   where id = conv_id;
 
-  if conv_kind is null then return;
+  if conv_kind is null then
+    return;
+  end if;
+
   if conv_kind = 'watch_party' then
     raise exception 'La chat della watch party si chiude con la stanza';
   end if;
@@ -777,16 +953,20 @@ revoke all on function public.create_group_chat(text, uuid[]) from public;
 grant execute on function public.create_group_chat(text, uuid[]) to authenticated;
 revoke all on function public.ensure_watch_party_chat(text) from public;
 grant execute on function public.ensure_watch_party_chat(text) to authenticated;
-revoke all on function public.send_chat_message(uuid, text) from public;
-grant execute on function public.send_chat_message(uuid, text) to authenticated;
+revoke all on function public.send_chat_message(uuid, text, uuid, text, text, text, integer, integer) from public;
+grant execute on function public.send_chat_message(uuid, text, uuid, text, text, text, integer, integer) to authenticated;
 revoke all on function public.list_my_chats() from public;
 grant execute on function public.list_my_chats() to authenticated;
+revoke all on function public.mark_chat_read(uuid) from public;
+grant execute on function public.mark_chat_read(uuid) to authenticated;
 revoke all on function public.delete_chat_conversation(uuid) from public;
 grant execute on function public.delete_chat_conversation(uuid) to authenticated;
 revoke all on function public.delete_watch_party_chat(text) from public;
 grant execute on function public.delete_watch_party_chat(text) to authenticated;
 revoke all on function public.purge_inactive_watch_party_chats() from public;
 grant execute on function public.purge_inactive_watch_party_chats() to authenticated;
+
+alter table public.chat_members replica identity full;
 
 do $$
 begin
@@ -795,6 +975,12 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'chat_messages'
   ) then
     alter publication supabase_realtime add table public.chat_messages;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'chat_members'
+  ) then
+    alter publication supabase_realtime add table public.chat_members;
   end if;
 end $$;
 
@@ -1359,6 +1545,71 @@ create policy "profile avatars delete own"
   using (
     bucket_id = 'profile-avatars'
     and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );
+
+-- Media chat (immagini / GIF / vocali) — bucket privato + URL firmati
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'chat-media',
+  'chat-media',
+  false,
+  8388608,
+  array[
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg',
+    'audio/mpeg',
+    'audio/wav'
+  ]
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "chat media read" on storage.objects;
+create policy "chat media read"
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'chat-media'
+    and public.is_chat_member(((storage.foldername(name))[1])::uuid)
+  );
+
+drop policy if exists "chat media insert member" on storage.objects;
+create policy "chat media insert member"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'chat-media'
+    and public.is_chat_member(((storage.foldername(name))[1])::uuid)
+    and (storage.foldername(name))[2] = (select auth.uid()::text)
+  );
+
+drop policy if exists "chat media update own" on storage.objects;
+create policy "chat media update own"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'chat-media'
+    and (storage.foldername(name))[2] = (select auth.uid()::text)
+  )
+  with check (
+    bucket_id = 'chat-media'
+    and (storage.foldername(name))[2] = (select auth.uid()::text)
+  );
+
+drop policy if exists "chat media delete own" on storage.objects;
+create policy "chat media delete own"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'chat-media'
+    and (storage.foldername(name))[2] = (select auth.uid()::text)
   );
 
 -- Config Top 10 home (singleton). Funzioni RPC: vedi migration 20260726150000_app_home_top10.sql

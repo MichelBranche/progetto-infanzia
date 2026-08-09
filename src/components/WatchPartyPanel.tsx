@@ -439,6 +439,8 @@ export function WatchPartyPanel({
                       <ChatPanel
                         conversationId={partyChatId}
                         currentUserId={cloudProfile.id}
+                        currentUserDisplayName={cloudProfile.displayName}
+                        chatKind="watch_party"
                         compact
                         className="max-h-[min(36vh,280px)] sm:max-h-[240px]"
                       />

@@ -40,6 +40,7 @@ interface AppMobileNavMoreMenuProps {
   anchorRef: RefObject<HTMLElement | null>;
   activeId: string;
   moreNav: NavItem[];
+  badgeCounts?: Record<string, number>;
   onNavigate: (id: string) => void;
   onClose: () => void;
 }
@@ -70,6 +71,7 @@ export function AppMobileNavMoreMenu({
   anchorRef,
   activeId,
   moreNav,
+  badgeCounts,
   onNavigate,
   onClose,
 }: AppMobileNavMoreMenuProps) {
@@ -160,6 +162,7 @@ export function AppMobileNavMoreMenu({
           {items.map((item) => {
             const Icon = iconMap[item.id as MobileMoreNavId];
             const active = activeId === item.id;
+            const badge = badgeCounts?.[item.id] ?? 0;
 
             return (
               <button
@@ -170,8 +173,13 @@ export function AppMobileNavMoreMenu({
                 onClick={() => onNavigate(item.id)}
                 className={`mobile-nav-more-bubble__item${active ? " mobile-nav-more-bubble__item--active" : ""}`}
               >
-                <span className="mobile-nav-more-bubble__icon" aria-hidden>
+                <span className="mobile-nav-more-bubble__icon relative" aria-hidden>
                   <Icon strokeWidth={active ? 2.35 : 2} />
+                  {badge > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold tabular-nums text-void">
+                      {badge > 9 ? "9+" : badge}
+                    </span>
+                  )}
                 </span>
                 <span className="mobile-nav-more-bubble__label">{item.label}</span>
               </button>

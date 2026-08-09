@@ -18,8 +18,8 @@ import type { ChatMessage } from "../types/chat";
 
 const POLL_FALLBACK_MS = 45_000;
 
-function previewBody(body: string) {
-  return formatChatMessagePreview(body);
+function previewBody(message: ChatMessage) {
+  return formatChatMessagePreview(message.body, message.mediaKind);
 }
 
 export function useChatMessageAlerts() {
@@ -57,10 +57,10 @@ export function useChatMessageAlerts() {
       notify({
         kind: "message",
         title,
-        message: previewBody(message.body),
+        message: previewBody(message),
         conversationId: message.conversationId,
       });
-      void sendOsNotification(title, previewBody(message.body), {
+      void sendOsNotification(title, previewBody(message), {
         conversationId: message.conversationId,
         chatTitle,
       });
@@ -123,6 +123,7 @@ export function useChatMessageAlerts() {
           senderId: last.senderId,
           body: last.body,
           createdAt: last.createdAt,
+          mediaKind: last.mediaKind,
         });
       }
     } catch {

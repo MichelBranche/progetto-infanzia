@@ -28,6 +28,7 @@ interface AppMobileNavBarProps {
   onNavigate: (id: string) => void;
   onOpenSearch: () => void;
   hidden?: boolean;
+  badgeCounts?: Record<string, number>;
 }
 
 export function AppMobileNavBar({
@@ -37,6 +38,7 @@ export function AppMobileNavBar({
   onNavigate,
   onOpenSearch,
   hidden = false,
+  badgeCounts,
 }: AppMobileNavBarProps) {
   const { isCompactShell } = useCompactShell();
   const navRef = useRef<HTMLElement>(null);
@@ -119,6 +121,8 @@ export function AppMobileNavBar({
     moreOpen,
   ]);
 
+  const moreUnread = badgeCounts?.chats ?? 0;
+
   if (hidden || !isCompactShell) return null;
 
   return (
@@ -132,6 +136,7 @@ export function AppMobileNavBar({
           anchorRef={moreButtonRef}
           activeId={activeId}
           moreNav={moreNav}
+          badgeCounts={badgeCounts}
           onClose={closeMoreMenu}
           onNavigate={(id) => {
             onNavigate(id);
@@ -190,11 +195,18 @@ export function AppMobileNavBar({
                 }}
                 className={`mobile-nav-item${active ? " mobile-nav-item--active" : ""}`}
               >
-                <Icon
-                  className="mobile-nav-item__icon"
-                  strokeWidth={active ? 2.35 : 1.9}
-                  aria-hidden
-                />
+                <span className="relative inline-flex">
+                  <Icon
+                    className="mobile-nav-item__icon"
+                    strokeWidth={active ? 2.35 : 1.9}
+                    aria-hidden
+                  />
+                  {itemId === "more" && moreUnread > 0 && (
+                    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold tabular-nums text-void">
+                      {moreUnread > 9 ? "9+" : moreUnread}
+                    </span>
+                  )}
+                </span>
                 <span className="mobile-nav-item__label">{item.label}</span>
               </button>
             );

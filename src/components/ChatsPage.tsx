@@ -8,6 +8,7 @@ import { useCloudAccount } from "../context/CloudAccountContext";
 import { useChatPopup } from "../context/ChatPopupContext";
 import { listCloudFriends } from "../lib/cloudFriends";
 import {
+  CHAT_UNREAD_CHANGED_EVENT,
   chatDisplayTitle,
   consumePendingChatId,
   createGroupChat,
@@ -33,14 +34,17 @@ export function ChatsPage() {
   const [deletingChat, setDeletingChat] = useState(false);
   const chatPopup = useChatPopup();
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (opts?: { silent?: boolean }) => {
     if (!cloudProfile) {
       setChats([]);
       setLoading(false);
       return;
     }
-    setLoading(true);
-    setError(null);
+    const silent = opts?.silent ?? false;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [chatList, friendList] = await Promise.all([
         listMyChats(),
@@ -50,15 +54,16 @@ export function ChatsPage() {
       setFriends(friendList);
       setSelectedId((prev) => {
         if (prev && chatList.some((c) => c.id === prev)) return prev;
+        if (silent) return prev;
         const preferDesktopList =
           typeof window !== "undefined" &&
           window.matchMedia("(min-width: 1024px)").matches;
         return preferDesktopList ? (chatList[0]?.id ?? null) : null;
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (!silent) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [cloudProfile]);
 
@@ -79,8 +84,15 @@ export function ChatsPage() {
       });
       void refresh();
     };
+    const onUnread = () => {
+      void refresh({ silent: true });
+    };
     window.addEventListener("branchefy:open-chat", onOpenChat);
-    return () => window.removeEventListener("branchefy:open-chat", onOpenChat);
+    window.addEventListener(CHAT_UNREAD_CHANGED_EVENT, onUnread);
+    return () => {
+      window.removeEventListener("branchefy:open-chat", onOpenChat);
+      window.removeEventListener(CHAT_UNREAD_CHANGED_EVENT, onUnread);
+    };
   }, [refresh]);
 
   const selectedChat = useMemo(
@@ -281,17 +293,33 @@ export function ChatsPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-display text-[14px] font-medium text-text-primary">
+                          <p
+                            className={`truncate font-display text-[14px] text-text-primary ${
+                              (chat.unreadCount ?? 0) > 0
+                                ? "font-semibold"
+                                : "font-medium"
+                            }`}
+                          >
                             {title}
                           </p>
                           <p className="mt-0.5 truncate text-[11px] text-text-muted">
                             {chat.lastMessage?.body
-                              ? formatChatMessagePreview(chat.lastMessage.body)
+                              ? formatChatMessagePreview(
+                                  chat.lastMessage.body,
+                                  chat.lastMessage.mediaKind,
+                                )
                               : chat.kind === "watch_party"
                                 ? `Stanza ${chat.watchPartyCode}`
                                 : `${chat.memberCount} membri`}
                           </p>
                         </div>
+                        {(chat.unreadCount ?? 0) > 0 && (
+                          <span className="mt-1 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold tabular-nums text-void">
+                            {(chat.unreadCount ?? 0) > 99
+                              ? "99+"
+                              : chat.unreadCount}
+                          </span>
+                        )}
                       </button>
                     );
                   })
@@ -303,6 +331,8 @@ export function ChatsPage() {
               <ChatPanel
                 conversationId={selectedId}
                 currentUserId={cloudProfile.id}
+                currentUserDisplayName={cloudProfile.displayName}
+                chatKind={selectedChat?.kind}
                 title={selectedChat ? chatDisplayTitle(selectedChat) : undefined}
                 subtitle={
                   selectedChat?.kind === "watch_party"

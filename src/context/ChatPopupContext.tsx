@@ -135,6 +135,7 @@ export function ChatPopupProvider({ children }: { children: ReactNode }) {
           title={state.title}
           subtitle={state.subtitle}
           currentUserId={profile.id}
+          currentUserDisplayName={profile.displayName}
           onClose={close}
         />
       )}

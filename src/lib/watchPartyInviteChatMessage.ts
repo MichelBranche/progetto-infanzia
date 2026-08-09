@@ -33,10 +33,26 @@ export function watchPartyInviteChatPreview(title: string): string {
   return `Invito watch party · ${title}`;
 }
 
-export function formatChatMessagePreview(body: string): string {
+export function formatChatMessagePreview(
+  body: string,
+  mediaKind?: "text" | "image" | "gif" | "audio",
+): string {
+  if (mediaKind === "image") {
+    const caption = body.trim();
+    return caption && caption !== "Foto" ? `Foto · ${caption}` : "Foto";
+  }
+  if (mediaKind === "gif") {
+    const caption = body.trim();
+    return caption && caption !== "GIF" ? `GIF · ${caption}` : "GIF";
+  }
+  if (mediaKind === "audio") return "Messaggio vocale";
+
   const invite = parseWatchPartyInviteChatBody(body);
   if (invite) return watchPartyInviteChatPreview(invite.title);
   const trimmed = body.trim();
+  if (trimmed === "Foto" || trimmed === "GIF" || trimmed === "Messaggio vocale") {
+    return trimmed;
+  }
   if (trimmed.length <= 120) return trimmed;
   return `${trimmed.slice(0, 117)}…`;
 }

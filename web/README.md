@@ -50,6 +50,7 @@ Il build **non copia più** `src/` in `web/app-src`: Vite compila direttamente d
    - `VITE_SUPABASE_PUBLISHABLE_KEY`
    - `VITE_BRANCHEFY_WEB=1`
    - `BRANCHEFY_API_URL` (URL pubblico del server Rust)
+   - `VITE_TENOR_API_KEY` (opzionale, ricerca GIF in chat)
 3. Deploy
 
 ## Deploy API Rust (Railway)

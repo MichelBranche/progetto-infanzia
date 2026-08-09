@@ -9,6 +9,7 @@ interface ChatPopupProps {
   title?: string;
   subtitle?: string;
   currentUserId: string;
+  currentUserDisplayName?: string;
   onClose: () => void;
 }
 
@@ -18,6 +19,7 @@ export function ChatPopup({
   title,
   subtitle,
   currentUserId,
+  currentUserDisplayName,
   onClose,
 }: ChatPopupProps) {
   useEffect(() => {
@@ -80,6 +82,8 @@ export function ChatPopup({
             <ChatPanel
               conversationId={conversationId}
               currentUserId={currentUserId}
+              currentUserDisplayName={currentUserDisplayName}
+              chatKind="direct"
               compact
               className="!h-[min(50vh,380px)] !rounded-none !border-0 !bg-transparent"
             />

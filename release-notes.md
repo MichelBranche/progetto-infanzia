@@ -1,19 +1,21 @@
-# Branchefy v1.2.0
+# Branchefy v1.3.0
 
 ## Novità
 
-- Blocco **email temporanee** in registrazione (messaggio chiaro in app + hook Supabase)
-- Desktop **autonomo dalla web**: mirror SC e immagini locali, Railway solo opzionale
-- Autoplay serie: a fine stagione continua automaticamente con la successiva
-- Titoli SC «Prossimamente» si sbloccano da soli quando diventano disponibili
+- Chat con **foto, GIF e messaggi vocali** (storage privato + URL firmati)
+- Ricerca **GIF Tenor** in chat (richiede `VITE_TENOR_API_KEY`)
+- Badge **non letti** in lista messaggi e nella navigazione
+- Indicatore **sta scrivendo…** in tempo reale
+- Conferme di lettura **✓ / ✓✓**
+- Risposta a messaggio specifico e fix chat “congelata”
 
 ## Migliorie
 
-- Worker in background che ricontrolla i titoli ancora non riproducibili
-- Cache meta più corta sui «Prossimamente» e refresh in scheda titolo
-- `sc-mirrors.json` incluso nel binario desktop
+- Elimina conversazione (RPC)
+- Media chat protetti: solo i membri della chat possono vederli
 
 ## Note
 
-- Su Supabase: migration disposable email + hook **Before User Created** → `hook_prevent_disposable_email`
+- Su Supabase applica le migration chat (`chat_reply_to`, `delete_chat_conversation`, `chat_media`, `chat_unread_receipts`, `chat_media_private`)
+- Opzionale: `VITE_TENOR_API_KEY` su Vercel / GitHub Actions Secrets per la ricerca GIF
 - Web e desktop sulla stessa versione

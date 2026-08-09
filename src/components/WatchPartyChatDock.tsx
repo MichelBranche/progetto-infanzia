@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, MessageSquare } from "lucide-react";
+import { useCloudAccount } from "../context/CloudAccountContext";
 import { useWatchPartyChat } from "../hooks/useWatchPartyChat";
 import { ChatPanel } from "./chat/ChatPanel";
 import type { WatchPartySession } from "../types/watchParty";
@@ -21,6 +22,7 @@ export function WatchPartyChatDock({
   session,
   cloudUserId,
 }: WatchPartyChatDockProps) {
+  const { profile } = useCloudAccount();
   const cloudSession = session?.relay === "cloud" ? session : null;
   const { conversationId } = useWatchPartyChat(cloudSession, cloudUserId);
   const [collapsed, setCollapsed] = useState(false);
@@ -77,6 +79,8 @@ export function WatchPartyChatDock({
             <ChatPanel
               conversationId={conversationId}
               currentUserId={cloudUserId}
+              currentUserDisplayName={profile?.displayName}
+              chatKind="watch_party"
               className="h-[min(52vh,420px)] rounded-none border-0"
               onActivity={setCount}
             />

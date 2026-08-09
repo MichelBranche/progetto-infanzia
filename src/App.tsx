@@ -35,6 +35,7 @@ import { NotificationProvider, useNotifications } from "./context/NotificationCo
 import { CloudFriendAlertsProvider, useCloudFriendAlertsContext } from "./context/CloudFriendAlertsContext";
 import { ChatMessageAlertsProvider } from "./context/ChatMessageAlertsContext";
 import { ChatPopupProvider } from "./context/ChatPopupContext";
+import { ChatUnreadProvider, useChatUnread } from "./context/ChatUnreadContext";
 import { FriendsMenuProvider } from "./context/FriendsMenuContext";
 import { MobileDeviceProvider, useCompactShell } from "./context/MobileDeviceContext";
 import { IS_TAURI_SHELL } from "./lib/tauriShell";
@@ -690,12 +691,14 @@ function AppContent({
     () => streamingList.length,
     [streamingList.length],
   );
+  const { totalUnread: chatUnreadTotal } = useChatUnread();
 
   const sidebarBadges = useMemo(() => {
     const badges: Record<string, number> = {};
     if (myListCount > 0) badges.profile = myListCount;
+    if (chatUnreadTotal > 0) badges.chats = chatUnreadTotal;
     return Object.keys(badges).length > 0 ? badges : undefined;
-  }, [myListCount]);
+  }, [myListCount, chatUnreadTotal]);
 
   const sidebarAlertDots = useMemo(
     () => (pendingFriendRequests > 0 ? ["profile"] as const : undefined),
@@ -1185,6 +1188,7 @@ function AppContent({
         onNavigate={handleNav}
         onOpenSearch={handleOpenSearch}
         hidden={searchOpen || watchOverlayOpen}
+        badgeCounts={sidebarBadges}
       />
 
       <div
@@ -1703,17 +1707,19 @@ function AppGate() {
               {isWebShell() && <WebEssentialUpdateBanner />}
               <CloudFriendAlertsProvider>
                 <ChatMessageAlertsProvider>
-                  <ChatPopupProvider>
-                    <WatchPartyHostProvider>
-                      {isGuest && bootDone && homeReady && (
-                        <GuestHotSinglesToast />
-                      )}
-                      <AppContent
-                        onHomeReady={handleHomeReady}
-                        deferAmbient={showBootLoader}
-                      />
-                    </WatchPartyHostProvider>
-                  </ChatPopupProvider>
+                  <ChatUnreadProvider>
+                    <ChatPopupProvider>
+                      <WatchPartyHostProvider>
+                        {isGuest && bootDone && homeReady && (
+                          <GuestHotSinglesToast />
+                        )}
+                        <AppContent
+                          onHomeReady={handleHomeReady}
+                          deferAmbient={showBootLoader}
+                        />
+                      </WatchPartyHostProvider>
+                    </ChatPopupProvider>
+                  </ChatUnreadProvider>
                 </ChatMessageAlertsProvider>
               </CloudFriendAlertsProvider>
             </AppUpdaterProvider>
