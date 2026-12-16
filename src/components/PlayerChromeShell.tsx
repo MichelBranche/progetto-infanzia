@@ -333,7 +333,6 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
 
               <PlayerChromeButton
                 onClick={() => onSkip(-10)}
-                disabled={isPartyGuest}
                 aria-label="Indietro 10 secondi"
                 title="Indietro 10s"
                 className="border-transparent bg-transparent shadow-none hover:bg-white/10 disabled:bg-transparent"
@@ -342,7 +341,6 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
               </PlayerChromeButton>
               <PlayerChromeButton
                 onClick={() => onSkip(10)}
-                disabled={isPartyGuest}
                 aria-label="Avanti 10 secondi"
                 title="Avanti 10s"
                 className="border-transparent bg-transparent shadow-none hover:bg-white/10 disabled:bg-transparent"

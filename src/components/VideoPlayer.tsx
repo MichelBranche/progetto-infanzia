@@ -1049,7 +1049,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       // Sempre spegni lo spinner: i seek di sync non devono lasciare il loading acceso.
       setPlaybackError(null);
       markBootDone();
-      if (applyingPartyRemoteRef.current || syncSeekInFlightRef.current) return;
     };
 
     const onLoaded = () => {
@@ -1602,12 +1601,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         onOpenCast={() => {
           setShowMoreMenu(false);
           setShowCast(true);
-          showControlsRef.current = true;
-          setShowControls(true);
-        }}
-        onOpenParty={() => {
-          setShowMoreMenu(false);
-          setShowPartyPanel(true);
           showControlsRef.current = true;
           setShowControls(true);
         }}
