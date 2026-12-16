@@ -164,10 +164,7 @@ export const sectionMeta: Record<string, { title: string; subtitle: string }> =
       title: "Attività bambini",
       subtitle: "Cosa hanno guardato i profili bambino",
     },
-    dev: {
-      title: "Area privata dev",
-      subtitle: "Utenti cloud, dispositivo locale e feedback utenti",
-    },
+
 
 
 

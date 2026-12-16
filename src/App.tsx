@@ -92,8 +92,6 @@ import {
   AnimePage,
   BookDetailPage,
   BooksPage,
-  DevConsolePage,
-  FeedbackPage,
   ParentalActivityPage,
   SearchOverlay,
   SettingsPage,
@@ -1072,24 +1070,6 @@ function AppContent({
                 {!seriesKey && activeNav === "activity" && isParent && (
                   <SuspenseRoute>
                     <ParentalActivityPage />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey && activeNav === "dev" && devMode && (
-                  <SuspenseRoute>
-                    <DevConsolePage />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey && activeNav === "feedback" && (
-                  <SuspenseRoute>
-                    <FeedbackPage
-                      profile={activeProfile}
-                      activeNav={activeNav}
-                      onOpenSettings={
-                        isParent ? () => setActiveNav("settings") : undefined
-                      }
-                    />
                   </SuspenseRoute>
                 )}
 
