@@ -410,7 +410,6 @@ export function AppTopNav({
             </span>
           </button>
 
-}
         </div>
 
         {searchActive ? (

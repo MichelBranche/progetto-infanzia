@@ -64,9 +64,6 @@ const systemItems: NavItem[] = [
   { id: "activity", label: "Attività bambini", icon: "Activity" },
 ];
 
-const supportItems: NavItem[] = [
-];
-
 /**
  * Voci del menu mobile «Altro» (ordine UI).
  * Libri restano fuori nav in v1.0 (stack esistente ma non esposto).
