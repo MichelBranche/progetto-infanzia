@@ -305,8 +305,10 @@ export function useStreamingCatalogs(profileId: string): UseStreamingCatalogsRes
       void refreshContinue();
     };
     window.addEventListener("branchefy:streaming-progress-changed", onProgressChanged);
+    window.addEventListener("branchefy:cloud-sync-complete", onProgressChanged);
     return () => {
       window.removeEventListener("branchefy:streaming-progress-changed", onProgressChanged);
+      window.removeEventListener("branchefy:cloud-sync-complete", onProgressChanged);
     };
   }, [refreshContinue]);
 
