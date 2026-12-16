@@ -92,7 +92,7 @@ jobs:
             echo '- Scarica il file `.dmg` universale'
             echo '- Firma ad-hoc: tasto destro sull app → **Apri** → conferma'
             echo '- Aggiornamento automatico in-app non disponibile su Mac'
-            echo '- Al primo avvio concedi **Rete locale** se usi Watch Party LAN o cast'
+            echo '- Al primo avvio concedi **Rete locale** se usi cast'
             echo 'RELEASE_EOF'
           } >> "$GITHUB_OUTPUT"
 
