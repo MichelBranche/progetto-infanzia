@@ -1825,12 +1825,6 @@ fn migrate_schema(conn: &Connection) -> Result<(), String> {
             PRIMARY KEY (profile_id, catalog_prefix, content_type, title_id)
         );
 
-        CREATE TABLE IF NOT EXISTS profile_achievements (
-            profile_id TEXT NOT NULL,
-            achievement_id TEXT NOT NULL,
-            unlocked_at TEXT NOT NULL,
-            PRIMARY KEY (profile_id, achievement_id)
-        );
         ",
     )
     .map_err(|e| e.to_string())?;
