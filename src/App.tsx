@@ -50,7 +50,6 @@ import { isWebAppInstallPath } from "./lib/webAppRoutes";
 import { GuestUsageWidget } from "./components/GuestUsageWidget";
 import { StickyYouTubeDock } from "./components/StickyYouTubeDock";
 import { AmbientAudioProvider, useAmbientAudioControls } from "./context/AmbientAudioContext";
-import { GuestHotSinglesToast } from "./components/GuestHotSinglesToast";
 import { GuestLimitBlockedScreen } from "./components/GuestLimitBlockedScreen";
 import { PreviewAudioProvider } from "./context/PreviewAudioContext";
 import {
@@ -1524,15 +1523,8 @@ function AppGate() {
     completePinUnlock,
     cancelPinUnlock,
     verifyPin,
-    profiles,
     loading: profilesLoading,
-    enterGuestSession,
   } = useProfile();
-  const {
-    setupComplete,
-    loading: accessLoading,
-    mode,
-  } = useAppAccess();
   const { backendOnline, checking, checkBackend } = useDevBackendGate();
 
   useEffect(() => {
@@ -1554,50 +1546,12 @@ function AppGate() {
   }, [activeProfile?.id]);
 
   const bootDone = bootPhase === "done";
-  const guestAutoPath = setupComplete && mode === "guest";
-
-  // Guest: entra in sessione già in preparing, così la home può idratarsi sotto il loader.
-  useEffect(() => {
-    if (bootPhase !== "preparing") return;
-    if (!guestAutoPath) return;
-    if (activeProfile || pendingProfile) return;
-    enterGuestSession();
-  }, [
-    bootPhase,
-    guestAutoPath,
-    activeProfile,
-    pendingProfile,
-    enterGuestSession,
-  ]);
-
-  // Path classico guest dopo boot (fallback).
-  useEffect(() => {
-    if (!bootDone || !guestAutoPath) return;
-    if (!activeProfile && !pendingProfile) {
-      enterGuestSession();
-    }
-  }, [bootDone, guestAutoPath, activeProfile, pendingProfile, enterGuestSession]);
-
-  /**
-   * Dopo l'intro:
-   * - guest: resta in preparing finché catalogo + homepage sono pronti
-   * - altrimenti: sblocca al catalogo usabile (poi profile select)
-   */
-  const bootUnlockReady =
-    catalogReady &&
-    (guestAutoPath ? Boolean(activeProfile) && homeReady : true);
-
-  /** Loader visibile finché non c'è una home pronta dietro (guest o post-profilo). */
+  const bootUnlockReady = catalogReady;
   const awaitingHome = Boolean(activeProfile) && !homeReady;
   const showBootLoader = !bootDone || awaitingHome;
 
-  const gateReady = !profilesLoading && !accessLoading;
   const showProfileSelect =
-    gateReady &&
-    bootDone &&
-    !activeProfile &&
-    !pendingProfile &&
-    mode !== "guest";
+    !profilesLoading && bootDone && !activeProfile && !pendingProfile;
 
   const handleHomeReady = useCallback(() => {
     setHomeReady(true);
@@ -1614,9 +1568,7 @@ function AppGate() {
     );
   }
 
-  const mountAppShell =
-    Boolean(activeProfile) &&
-    (bootDone || (bootPhase === "preparing" && guestAutoPath));
+  const mountAppShell = Boolean(activeProfile) && bootDone;
 
   return (
     <AmbientAudioProvider>
@@ -1657,9 +1609,6 @@ function AppGate() {
                   <ChatUnreadProvider>
                     <ChatPopupProvider>
                       <WatchPartyHostProvider>
-                        {isGuest && bootDone && homeReady && (
-                          <GuestHotSinglesToast />
-                        )}
                         <AppContent
                           onHomeReady={handleHomeReady}
                           deferAmbient={showBootLoader}
