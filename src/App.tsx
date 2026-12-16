@@ -18,24 +18,14 @@ import { SectionBrowsePage } from "./components/SectionBrowsePage";
 import { CartoniBrowsePage } from "./components/CartoniBrowsePage";
 import { SportBrowsePage } from "./components/SportBrowsePage";
 import { ProfilePage, type ProfileTab } from "./components/ProfilePage";
-import type { FriendProfileTarget } from "./components/chat/FriendProfileSheet";
 import { AppUpdaterProvider } from "./context/AppUpdaterContext";
 import { WebEssentialUpdateBanner } from "./components/WebEssentialUpdateBanner";
-import { GlobalBroadcastModal } from "./components/GlobalBroadcastModal";
-import { SupportNoticeModal } from "./components/SupportNoticeModal";
-import { AdminPrankOverlay } from "./components/AdminPrankOverlay";
 import { ProfilePinModal } from "./components/ProfilePinModal";
 import { LibraryProvider, useLibrary } from "./context/LibraryContext";
 import { AddonsProvider, useAddons } from "./context/AddonsContext";
 import { CloudAccountProvider, useCloudAccount } from "./context/CloudAccountContext";
 import { PosterQualityProvider } from "./context/PosterQualityContext";
-import { usePresenceHeartbeat } from "./hooks/useFriendPresence";
 import { NotificationProvider, useNotifications } from "./context/NotificationContext";
-import { CloudFriendAlertsProvider, useCloudFriendAlertsContext } from "./context/CloudFriendAlertsContext";
-import { ChatMessageAlertsProvider } from "./context/ChatMessageAlertsContext";
-import { ChatPopupProvider } from "./context/ChatPopupContext";
-import { ChatUnreadProvider, useChatUnread } from "./context/ChatUnreadContext";
-import { FriendsMenuProvider } from "./context/FriendsMenuContext";
 import { MobileDeviceProvider, useCompactShell } from "./context/MobileDeviceContext";
 import { IS_TAURI_SHELL } from "./lib/tauriShell";
 import { homePlatformPromoVariant } from "./lib/platformPromo";
@@ -99,7 +89,6 @@ import {
 } from "./lib/browseDetail";
 import type { MangaBrowseItem } from "./types/mangadex";
 import type { WelibBook } from "./types/welib";
-import { FRIEND_REQUESTS_EVENT } from "./lib/friendRequestsNavigation";
 import { getMangaProgress } from "./lib/mangaProgress";
 import {
   AppFrame,
@@ -114,10 +103,8 @@ import {
   AnimePage,
   BookDetailPage,
   BooksPage,
-  ChatsPage,
   DevConsolePage,
   FeedbackPage,
-  InviteFriendsPage,
   MangaDetailPage,
   MangaPage,
   ParentalActivityPage,
@@ -141,10 +128,7 @@ function AppContent({
   const { isGuest, guestAccessBlocked, logoutAccess } = useAppAccess();
   const { notify } = useNotifications();
   const devMode = isDevAdminEmail(cloudProfile?.email);
-  usePresenceHeartbeat(Boolean(cloudProfile));
   usePreloadPlayerChunk();
-  const { pendingCount: pendingFriendRequests, refreshFriendAlerts } =
-    useCloudFriendAlertsContext();
   const {
     library,
     loading,
@@ -170,7 +154,6 @@ function AppContent({
     return parseLocationPath(window.location.pathname)?.title ?? null;
   });
   const [detailSimilar, setDetailSimilar] = useState<BrowseItem[]>([]);
-  const [friendProfile, setFriendProfile] = useState<FriendProfileTarget | null>(null);
   const [mangaDetail, setMangaDetail] = useState<MangaBrowseItem | null>(null);
   const [mangaReader, setMangaReader] = useState<{
     mangaId: string;
@@ -335,29 +318,6 @@ function AppContent({
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  useEffect(() => {
-    const openChats = () => {
-      setSearchOpen(false);
-      setActiveNav("chats");
-    };
-    const openFriendRequests = () => {
-      setSeriesKey(null);
-      setMangaDetail(null);
-      setMangaReader(null);
-      setBookDetail(null);
-      setBookReader(null);
-      setSearchOpen(false);
-      setSearchQuery("");
-      setProfileTab("friends");
-      setActiveNav("profile");
-    };
-    window.addEventListener("branchefy:open-chat", openChats);
-    window.addEventListener(FRIEND_REQUESTS_EVENT, openFriendRequests);
-    return () => {
-      window.removeEventListener("branchefy:open-chat", openChats);
-      window.removeEventListener(FRIEND_REQUESTS_EVENT, openFriendRequests);
-    };
-  }, []);
 
   const handleGuestRegister = useCallback(() => {
     clearProfile();
@@ -626,19 +586,12 @@ function AppContent({
     () => streamingList.length,
     [streamingList.length],
   );
-  const { totalUnread: chatUnreadTotal } = useChatUnread();
 
   const sidebarBadges = useMemo(() => {
     const badges: Record<string, number> = {};
     if (myListCount > 0) badges.profile = myListCount;
-    if (chatUnreadTotal > 0) badges.chats = chatUnreadTotal;
     return Object.keys(badges).length > 0 ? badges : undefined;
-  }, [myListCount, chatUnreadTotal]);
-
-  const sidebarAlertDots = useMemo(
-    () => (pendingFriendRequests > 0 ? ["profile"] as const : undefined),
-    [pendingFriendRequests],
-  );
+  }, [myListCount]);
 
   const { top10Row, otherRows: streamingRowsWithoutTop10 } = useMemo(() => {
     const split = splitTop10Row(streamingRows, catalogIndex);
@@ -1053,7 +1006,7 @@ function AppContent({
   }, [ensureGuestCanPlay]);
 
   const watchOverlayOpen = Boolean(
-    addonWatch || watchingId || friendProfile,
+    addonWatch || watchingId,
   );
   const stickyYtPaused = Boolean(
     watchOverlayOpen || mangaReader || bookReader,
@@ -1070,14 +1023,6 @@ function AppContent({
   const sectionInfo = sectionMeta[activeNav];
 
   return (
-    <FriendsMenuProvider
-      profileId={activeProfile.id}
-      profileName={activeProfile.name}
-      onNavigate={handleNav}
-      onJoinWatchParty={(session) => {
-        setPartyGuestSession(session);
-      }}
-    >
     <HeroAmbientProvider>
     <HeroAmbientNavBridge
       activeNav={activeNav}
@@ -1268,8 +1213,6 @@ function AppContent({
                       streamingListKeys={streamingListKeys}
                       onPlayStreaming={handlePlayStreaming}
                       onToggleStreamingList={handleToggleStreamingList}
-                      onOpenFriendProfile={setFriendProfile}
-                      pendingFriendRequests={pendingFriendRequests}
                     />
                   </div>
                 )}
@@ -1295,24 +1238,6 @@ function AppContent({
                         isParent ? () => setActiveNav("settings") : undefined
                       }
                     />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey && activeNav === "invite" && (
-                  <SuspenseRoute>
-                    <InviteFriendsPage
-                      profileId={activeProfile.id}
-                      onOpenFriends={() => {
-                        setProfileTab("friends");
-                        setActiveNav("profile");
-                      }}
-                    />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey && activeNav === "chats" && (
-                  <SuspenseRoute>
-                    <ChatsPage />
                   </SuspenseRoute>
                 )}
 
@@ -1429,8 +1354,6 @@ function AppContent({
         setAddonWatch={setAddonWatch}
         watchingId={watchingId}
         watchAutoplay={watchAutoplay}
-        friendProfile={friendProfile}
-        setFriendProfile={setFriendProfile}
         detailSimilar={detailSimilar}
         setDetailSimilar={setDetailSimilar}
         mangaReader={mangaReader}
@@ -1438,7 +1361,6 @@ function AppContent({
         bookReader={bookReader}
         setBookReader={setBookReader}
         refreshStreamingContinue={refreshStreamingContinue}
-        refreshFriendAlerts={refreshFriendAlerts}
         handleBackFromWatch={handleBackFromWatch}
         handlePlayNow={handlePlayNow}
         handleOpenBrowseDetail={handleOpenBrowseDetail}
@@ -1450,7 +1372,6 @@ function AppContent({
       />
     </AppFrame>
     </HeroAmbientProvider>
-    </FriendsMenuProvider>
   );
 }
 
@@ -1545,27 +1466,13 @@ function AppGate() {
           <AddonsProvider profileId={activeProfile.id}>
             <AppUpdaterProvider>
               {isWebShell() && <WebEssentialUpdateBanner />}
-              <CloudFriendAlertsProvider>
-                <ChatMessageAlertsProvider>
-                  <ChatUnreadProvider>
-                    <ChatPopupProvider>
-                        <AppContent
-                          onHomeReady={handleHomeReady}
-                          deferAmbient={showBootLoader}
-                        />
-
-                    </ChatPopupProvider>
-                  </ChatUnreadProvider>
-                </ChatMessageAlertsProvider>
-              </CloudFriendAlertsProvider>
+              <AppContent onHomeReady={handleHomeReady} deferAmbient={showBootLoader} />
+lertsProvider>
             </AppUpdaterProvider>
           </AddonsProvider>
         </LibraryProvider>
       )}
 
-      {bootDone && homeReady && <GlobalBroadcastModal />}
-      {bootDone && homeReady && <SupportNoticeModal />}
-      {bootDone && homeReady && <AdminPrankOverlay />}
 
 
       {showProfileSelect && <ProfileSelectScreen />}

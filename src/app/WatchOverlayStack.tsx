@@ -1,6 +1,4 @@
 import type { Dispatch, SetStateAction } from "react";
-import { FriendProfilePage } from "../components/FriendProfilePage";
-import type { FriendProfileTarget } from "../components/chat/FriendProfileSheet";
 import type { BrowseItem } from "../lib/browse";
 import type { AddonWatchTarget } from "../lib/streamingBrowse";
 import type { WelibBook } from "../types/welib";
@@ -31,8 +29,6 @@ interface WatchOverlayStackProps {
   setAddonWatch: Dispatch<SetStateAction<AddonWatchTarget | null>>;
   watchingId: string | null;
   watchAutoplay: boolean;
-  friendProfile: FriendProfileTarget | null;
-  setFriendProfile: Dispatch<SetStateAction<FriendProfileTarget | null>>;
   detailSimilar: BrowseItem[];
   setDetailSimilar: Dispatch<SetStateAction<BrowseItem[]>>;
   mangaReader: MangaReaderState | null;
@@ -40,7 +36,6 @@ interface WatchOverlayStackProps {
   bookReader: BookReaderState | null;
   setBookReader: Dispatch<SetStateAction<BookReaderState | null>>;
   refreshStreamingContinue: () => void | Promise<void>;
-  refreshFriendAlerts: () => void;
   handleBackFromWatch: () => void;
   handlePlayNow: (id: string) => void;
   handleOpenBrowseDetail: (item: BrowseItem) => void;
@@ -67,8 +62,6 @@ export function WatchOverlayStack({
   setAddonWatch,
   watchingId,
   watchAutoplay,
-  friendProfile,
-  setFriendProfile,
   detailSimilar,
   setDetailSimilar,
   mangaReader,
@@ -76,7 +69,6 @@ export function WatchOverlayStack({
   bookReader,
   setBookReader,
   refreshStreamingContinue,
-  refreshFriendAlerts,
   handleBackFromWatch,
   handlePlayNow,
   handleOpenBrowseDetail,
@@ -104,7 +96,6 @@ export function WatchOverlayStack({
                 setAddonWatch(null);
                 setDetailSimilar([]);
                 void refreshStreamingContinue();
-                refreshFriendAlerts();
               }}
               onRefreshContinue={refreshStreamingContinue}
               relatedItems={detailSimilar}
@@ -133,20 +124,6 @@ export function WatchOverlayStack({
               onToggleStreamingList={handleToggleStreamingList}
             />
           </SuspenseRoute>
-        </div>
-      )}
-
-      {!addonWatch && !watchingId && friendProfile && (
-        <div className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden bg-void">
-          <FriendProfilePage
-            friend={friendProfile}
-            onBack={() => setFriendProfile(null)}
-            onPlayStreaming={(preview) => {
-              setFriendProfile(null);
-              handlePlayStreaming(preview);
-            }}
-            onOpenChat={() => setFriendProfile(null)}
-          />
         </div>
       )}
 
