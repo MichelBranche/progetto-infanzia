@@ -30,7 +30,6 @@ import { MobileDeviceProvider, useCompactShell } from "./context/MobileDeviceCon
 import { IS_TAURI_SHELL } from "./lib/tauriShell";
 import { homePlatformPromoVariant } from "./lib/platformPromo";
 import { ProfileProvider, useProfile } from "./context/ProfileContext";
-import { AppAccessProvider } from "./context/AppAccessContext";
 import { isWebShell } from "./lib/runtimeInvoke";
 import { WebAppInstallPage } from "./components/WebAppInstallPage";
 import { isWebAppInstallPath } from "./lib/webAppRoutes";
@@ -1457,7 +1456,6 @@ function App() {
   return (
     <CloudAccountProvider>
       <PosterQualityProvider>
-        <AppAccessProvider>
           <NotificationProvider>
             <MobileDeviceProvider>
               <ProfileProvider>
@@ -1467,7 +1465,6 @@ function App() {
               </ProfileProvider>
             </MobileDeviceProvider>
           </NotificationProvider>
-        </AppAccessProvider>
       </PosterQualityProvider>
     </CloudAccountProvider>
   );
