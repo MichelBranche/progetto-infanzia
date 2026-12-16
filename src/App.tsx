@@ -1415,7 +1415,6 @@ function AppGate() {
             <AppUpdaterProvider>
               {isWebShell() && <WebEssentialUpdateBanner />}
               <AppContent onHomeReady={handleHomeReady} deferAmbient={showBootLoader} />
-lertsProvider>
             </AppUpdaterProvider>
           </AddonsProvider>
         </LibraryProvider>
