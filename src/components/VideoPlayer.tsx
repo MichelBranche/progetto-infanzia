@@ -950,7 +950,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   );
 
   const togglePlay = useCallback(async () => {
-    if (isPartyGuest) return;
     if (castDevice) {
       try {
         await castTransport(castDevice, playing ? "pause" : "play");
@@ -1872,34 +1871,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         }}
       />
 
-      <WatchPartyPanel
-        open={showPartyPanel}
-        onClose={() => setShowPartyPanel(false)}
-        profileId={profileId}
-        profileName={profileName}
-        defaultTab="create"
-        mediaId={partyMediaId}
-        title={media.title}
-        streamUrl={streamUrl}
-        isHls={isHls}
-        posterUrl={media.posterUrl}
-        remotePlayback={Boolean(remotePlayback)}
-        session={partySession}
-        partyMembers={partyMembers}
-        partyConnected={partyConnected}
-        partyError={partyError}
-        onLeaveParty={() => void leaveParty()}
-        onSessionReady={(session) => {
-          updatePartySession(session);
-        }}
-      />
-
-      {partySession && !showPartyPanel && (
-        <WatchPartyChatDock
-          session={partySession}
-          cloudUserId={cloudProfile?.id}
-        />
-      )}
     </div>
   );
 });
