@@ -4,7 +4,6 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import {
   waitForUsableBootCatalog,
 } from "./lib/bootCatalog";
-import { prefetchBootFriends } from "./lib/bootFriends";
 import { useDevBackendGate } from "./lib/devBackendGate";
 import { DevBackendOfflineScreen } from "./components/DevBackendOfflineScreen";
 import { ProfileSelectScreen } from "./components/ProfileSelectScreen";
@@ -45,23 +44,14 @@ import {
   AppAccessProvider,
   useAppAccess,
 } from "./context/AppAccessContext";
-import { tryGrandfatherExistingInstall } from "./lib/appAccess";
 import { isWebShell } from "./lib/runtimeInvoke";
-import { AppAccessBootstrap, AppAccessScreen } from "./components/AppAccessScreen";
-import { EmailConfirmedPage } from "./components/EmailConfirmedPage";
-import { ResetPasswordPage } from "./components/ResetPasswordPage";
 import { WebAppInstallPage } from "./components/WebAppInstallPage";
-import {
-  isEmailConfirmedPath,
-  isResetPasswordPath,
-} from "./lib/authRoutes";
 import { isWebAppInstallPath } from "./lib/webAppRoutes";
 import { GuestUsageWidget } from "./components/GuestUsageWidget";
 import { StickyYouTubeDock } from "./components/StickyYouTubeDock";
 import { AmbientAudioProvider, useAmbientAudioControls } from "./context/AmbientAudioContext";
 import { GuestHotSinglesToast } from "./components/GuestHotSinglesToast";
 import { GuestLimitBlockedScreen } from "./components/GuestLimitBlockedScreen";
-import { BannedScreen } from "./components/BannedScreen";
 import { PreviewAudioProvider } from "./context/PreviewAudioContext";
 import {
   isArchivioCartoniRow,
@@ -1528,7 +1518,6 @@ function AppGate() {
   const [bootPhase, setBootPhase] = useState<"intro" | "preparing" | "done">("intro");
   const [catalogReady, setCatalogReady] = useState(false);
   const [homeReady, setHomeReady] = useState(false);
-  const { profile: cloudProfile, signOut } = useCloudAccount();
   const {
     activeProfile,
     pendingProfile,
@@ -1542,12 +1531,7 @@ function AppGate() {
   const {
     setupComplete,
     loading: accessLoading,
-    syncFromStorage,
     mode,
-    isGuest,
-    accessBan,
-    clearAccessBan,
-    logoutAccess,
   } = useAppAccess();
   const { backendOnline, checking, checkBackend } = useDevBackendGate();
 
@@ -1566,20 +1550,8 @@ function AppGate() {
   }, []);
 
   useEffect(() => {
-    if (!cloudProfile) return;
-    void prefetchBootFriends();
-  }, [cloudProfile]);
-
-  useEffect(() => {
     setHomeReady(false);
   }, [activeProfile?.id]);
-
-  useEffect(() => {
-    if (!isWebShell() && !profilesLoading && profiles.length > 0) {
-      tryGrandfatherExistingInstall(true);
-      syncFromStorage();
-    }
-  }, [profilesLoading, profiles.length, syncFromStorage]);
 
   const bootDone = bootPhase === "done";
   const guestAutoPath = setupComplete && mode === "guest";
@@ -1620,18 +1592,11 @@ function AppGate() {
   const showBootLoader = !bootDone || awaitingHome;
 
   const gateReady = !profilesLoading && !accessLoading;
-  const showAccess =
-    gateReady &&
-    bootDone &&
-    !activeProfile &&
-    !pendingProfile &&
-    !setupComplete;
   const showProfileSelect =
     gateReady &&
     bootDone &&
     !activeProfile &&
     !pendingProfile &&
-    !showAccess &&
     mode !== "guest";
 
   const handleHomeReady = useCallback(() => {
@@ -1641,7 +1606,6 @@ function AppGate() {
   if (bootDone && backendOnline === false) {
     return (
       <>
-        <AppAccessBootstrap />
         <DevBackendOfflineScreen
           checking={checking}
           onRetry={() => void checkBackend()}
@@ -1654,25 +1618,8 @@ function AppGate() {
     Boolean(activeProfile) &&
     (bootDone || (bootPhase === "preparing" && guestAutoPath));
 
-  if (accessBan?.blocked) {
-    return (
-      <>
-        <AppAccessBootstrap />
-        <BannedScreen
-          info={accessBan}
-          onDismiss={() => {
-            clearAccessBan();
-            logoutAccess();
-            void signOut();
-          }}
-        />
-      </>
-    );
-  }
-
   return (
     <AmbientAudioProvider>
-      <AppAccessBootstrap />
       {showBootLoader ? (
         <LoadingScreen
           key={bootDone && awaitingHome ? "home-loader" : "boot-loader"}
@@ -1731,7 +1678,6 @@ function AppGate() {
       {bootDone && homeReady && <SupportNoticeModal />}
       {bootDone && homeReady && <AdminPrankOverlay />}
 
-      {showAccess && <AppAccessScreen />}
 
       {showProfileSelect && <ProfileSelectScreen />}
 
@@ -1756,20 +1702,6 @@ function AmbientStickyYouTube({ layout }: { layout: "boot" | "sticky" }) {
 }
 
 function App() {
-  if (
-    typeof window !== "undefined" &&
-    isEmailConfirmedPath(window.location.pathname)
-  ) {
-    return <EmailConfirmedPage />;
-  }
-
-  if (
-    typeof window !== "undefined" &&
-    isResetPasswordPath(window.location.pathname)
-  ) {
-    return <ResetPasswordPage />;
-  }
-
   if (
     typeof window !== "undefined" &&
     isWebAppInstallPath(window.location.pathname)
