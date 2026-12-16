@@ -293,7 +293,7 @@ function AppContent({
   }, []);
 
 
-  const ensureGuestCanPlay = useCallback(() => true, []);  if (!activeProfile) return null;
+  if (!activeProfile) return null;
 
   const handlePlay = useCallback((id: string) => {
     const target = parseStreamingMediaId(id);
@@ -305,7 +305,7 @@ function AppContent({
       ...target,
       videoId: target.videoId,
     });
-  }, [ensureGuestCanPlay]);
+  }, []);
 
   const handlePlayNow = useCallback((id: string) => {
     const target = parseStreamingMediaId(id);
@@ -317,7 +317,7 @@ function AppContent({
       ...target,
       videoId: target.videoId,
     });
-  }, [ensureGuestCanPlay]);
+  }, []);
 
   const handleBackFromWatch = useCallback(() => {
     setWatchingId(null);
@@ -344,13 +344,6 @@ function AppContent({
     setBookReader(null);
     if (id === "mylist") {
       setProfileTab("list");
-      setSearchOpen(false);
-      setSearchQuery("");
-      startTransition(() => setActiveNav("profile"));
-      return;
-    }
-    if (id === "friends") {
-      setProfileTab("friends");
       setSearchOpen(false);
       setSearchQuery("");
       startTransition(() => setActiveNav("profile"));
@@ -822,14 +815,14 @@ function AppContent({
       }
       setAddonWatch(action.target);
     },
-    [browsePool, ensureGuestCanPlay],
+    [browsePool],
   );
 
   const handleStartAddonWatch = useCallback(
     (target: AddonWatchTarget) => {
       setAddonWatch(target);
     },
-    [ensureGuestCanPlay],
+    [],
   );
 
   const handleOpenSeries = useCallback((key: string) => {
@@ -883,7 +876,7 @@ function AppContent({
       return;
     }
     setAddonWatch(target);
-  }, [ensureGuestCanPlay]);
+  }, []);
 
   const watchOverlayOpen = Boolean(
     addonWatch || watchingId,
