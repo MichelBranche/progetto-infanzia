@@ -23,7 +23,6 @@ import { WebEssentialUpdateBanner } from "./components/WebEssentialUpdateBanner"
 import { ProfilePinModal } from "./components/ProfilePinModal";
 import { LibraryProvider, useLibrary } from "./context/LibraryContext";
 import { AddonsProvider, useAddons } from "./context/AddonsContext";
-import { CloudAccountProvider, useCloudAccount } from "./context/CloudAccountContext";
 import { PosterQualityProvider } from "./context/PosterQualityContext";
 import { NotificationProvider, useNotifications } from "./context/NotificationContext";
 import { MobileDeviceProvider, useCompactShell } from "./context/MobileDeviceContext";
@@ -59,7 +58,6 @@ import { splitTop10Row } from "./lib/streamingRows";
 import { resolveTop10Items } from "./lib/homeTop10Api";
 import { useHomeTop10Config } from "./hooks/useHomeTop10Config";
 import { STREMIO_ADDONS_ENABLED, isBuiltinStreamingCatalog } from "./lib/features";
-import { isDevAdminEmail } from "./lib/devAdmin";
 import {
   buildHeroStreamingPreviews,
   enrichHeroPreviewsWithLogos,
@@ -118,9 +116,8 @@ function AppContent({
   const { isCompactShell } = useCompactShell();
   const platformPromoVariant = homePlatformPromoVariant(isCompactShell);
   const { activeProfile, isParent, clearProfile } = useProfile();
-  const { profile: cloudProfile } = useCloudAccount();
   const { notify } = useNotifications();
-  const devMode = isDevAdminEmail(cloudProfile?.email);
+  const devMode = false;
   usePreloadPlayerChunk();
   const {
     library,
@@ -1453,7 +1450,6 @@ function App() {
   }
 
   return (
-    <CloudAccountProvider>
       <PosterQualityProvider>
           <NotificationProvider>
             <MobileDeviceProvider>
@@ -1465,7 +1461,6 @@ function App() {
             </MobileDeviceProvider>
           </NotificationProvider>
       </PosterQualityProvider>
-    </CloudAccountProvider>
   );
 }
 
