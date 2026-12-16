@@ -155,7 +155,7 @@ export function classifyStreamingMediaType(
     const row = (resolved.rowKey ?? "").toLowerCase();
     if (row === "raiplay-bambini") return "cartone";
     if (row === "raiplay-film") return "film";
-    if (row === "raiplay-serie" || row === "raiplay-sport" || row.startsWith("raiplay-sport-")) {
+    if (row === "raiplay-serie") {
       return "serie";
     }
     if (row === "raiplay-live" || (preview.slug ?? "").startsWith("live-")) {
@@ -910,7 +910,6 @@ export function mergedSectionBrowseItems(
     section !== "film" &&
     section !== "cartoni" &&
     section !== "serie" &&
-    section !== "sport" &&
     section !== "capsula" &&
     section !== "search"
   ) {
@@ -950,13 +949,6 @@ export function mergedSectionBrowseItems(
     const local = toBrowseItems(localItems);
     const streaming = streamingForDiscoverySection(enriched, "serie");
     return dedupeBrowseItems([...local, ...streaming]);
-  }
-
-  if (section === "sport") {
-    const streaming = enriched
-      .filter(isRaiplaySportPreview)
-      .map((preview) => streamingBrowseItem(preview));
-    return dedupeBrowseItems(streaming);
   }
 
   // section === "capsula"

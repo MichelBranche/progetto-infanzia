@@ -514,7 +514,7 @@ export function previewToWatchTarget(preview: StremioMetaPreview): AddonWatchTar
     };
   }
   if (preview.catalogPrefix === "raiplay" && preview.slug) {
-    // Live / clip Sport: videoId obbligatorio per triggerare l'autoplay in AddonWatchPage.
+    // Live / clip: videoId obbligatorio per triggerare l'autoplay in AddonWatchPage.
     const directPlay =
       isRaiplayLiveTarget(preview) || preview.slug.toLowerCase().startsWith("video/");
     const playVideoId = directPlay ? (videoId ?? preview.slug) : videoId;
