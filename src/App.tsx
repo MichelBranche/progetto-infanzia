@@ -30,17 +30,12 @@ import { MobileDeviceProvider, useCompactShell } from "./context/MobileDeviceCon
 import { IS_TAURI_SHELL } from "./lib/tauriShell";
 import { homePlatformPromoVariant } from "./lib/platformPromo";
 import { ProfileProvider, useProfile } from "./context/ProfileContext";
-import {
-  AppAccessProvider,
-  useAppAccess,
-} from "./context/AppAccessContext";
+import { AppAccessProvider } from "./context/AppAccessContext";
 import { isWebShell } from "./lib/runtimeInvoke";
 import { WebAppInstallPage } from "./components/WebAppInstallPage";
 import { isWebAppInstallPath } from "./lib/webAppRoutes";
-import { GuestUsageWidget } from "./components/GuestUsageWidget";
 import { StickyYouTubeDock } from "./components/StickyYouTubeDock";
 import { AmbientAudioProvider, useAmbientAudioControls } from "./context/AmbientAudioContext";
-import { GuestLimitBlockedScreen } from "./components/GuestLimitBlockedScreen";
 import { PreviewAudioProvider } from "./context/PreviewAudioContext";
 import {
   isArchivioCartoniRow,
@@ -123,9 +118,8 @@ function AppContent({
 }) {
   const { isCompactShell } = useCompactShell();
   const platformPromoVariant = homePlatformPromoVariant(isCompactShell);
-  const { activeProfile, isParent } = useProfile();
-  const { profile: cloudProfile, user } = useCloudAccount();
-  const { isGuest, guestAccessBlocked } = useAppAccess();
+  const { activeProfile, isParent, clearProfile } = useProfile();
+  const { profile: cloudProfile } = useCloudAccount();
   const { notify } = useNotifications();
   const devMode = isDevAdminEmail(cloudProfile?.email);
   usePreloadPlayerChunk();
@@ -319,32 +313,7 @@ function AppContent({
   }, []);
 
 
-  const ensureGuestCanPlay = useCallback(() => {
-    if (isGuest && guestAccessBlocked) {
-      notify({
-        kind: "info",
-        title: "Tempo ospite esaurito",
-        message:
-          "Hai finito l'ora di prova. Crea un account per continuare subito.",
-      });
-      return false;
-    }
-    return true;
-  }, [isGuest, guestAccessBlocked, notify]);
-
-  const handleLogout = useCallback(async () => {
-    if (user) {
-      try {
-        await signOut();
-      } catch {
-        // ignore cloud sign-out errors
-      }
-    }
-    clearProfile();
-    logoutAccess();
-  }, [user, signOut, clearProfile, logoutAccess]);
-
-  if (!activeProfile) return null;
+  const ensureGuestCanPlay = useCallback(() => true, []);  if (!activeProfile) return null;
 
   const handlePlay = useCallback((id: string) => {
     if (!ensureGuestCanPlay()) return;
@@ -1046,11 +1015,7 @@ function AppContent({
         onOpenSearch={handleOpenSearch}
         onCloseSearch={handleCloseSearch}
         searchActive={searchOpen}
-        onSwitchProfile={() => {
-          if (isGuest) handleGuestRegister();
-          else clearProfile();
-        }}
-        onLogout={() => void handleLogout()}
+        onSwitchProfile={clearProfile}
       />
       </div>
 
@@ -1070,11 +1035,6 @@ function AppContent({
         }`}
         aria-hidden={watchOverlayOpen || undefined}
       >
-        <GuestUsageWidget onRegister={handleGuestRegister} />
-        {isGuest && guestAccessBlocked && (
-          <GuestLimitBlockedScreen onRegister={handleGuestRegister} />
-        )}
-
         <SuspenseRoute>
           <SearchOverlay
           open={searchOpen}
