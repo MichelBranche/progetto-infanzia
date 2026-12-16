@@ -4,7 +4,6 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import {
   waitForUsableBootCatalog,
 } from "./lib/bootCatalog";
-import { prefetchBootFriends } from "./lib/bootFriends";
 import { useDevBackendGate } from "./lib/devBackendGate";
 import { DevBackendOfflineScreen } from "./components/DevBackendOfflineScreen";
 import { ProfileSelectScreen } from "./components/ProfileSelectScreen";
@@ -53,7 +52,6 @@ import { StickyYouTubeDock } from "./components/StickyYouTubeDock";
 import { AmbientAudioProvider, useAmbientAudioControls } from "./context/AmbientAudioContext";
 import { GuestHotSinglesToast } from "./components/GuestHotSinglesToast";
 import { GuestLimitBlockedScreen } from "./components/GuestLimitBlockedScreen";
-import { BannedScreen } from "./components/BannedScreen";
 import { PreviewAudioProvider } from "./context/PreviewAudioContext";
 import {
   isArchivioCartoniRow,
@@ -1520,7 +1518,6 @@ function AppGate() {
   const [bootPhase, setBootPhase] = useState<"intro" | "preparing" | "done">("intro");
   const [catalogReady, setCatalogReady] = useState(false);
   const [homeReady, setHomeReady] = useState(false);
-  const { profile: cloudProfile, signOut } = useCloudAccount();
   const {
     activeProfile,
     pendingProfile,
@@ -1531,16 +1528,7 @@ function AppGate() {
     loading: profilesLoading,
     enterGuestSession,
   } = useProfile();
-  const {
-    setupComplete,
-    loading: accessLoading,
-    syncFromStorage,
-    mode,
-    isGuest,
-    accessBan,
-    clearAccessBan,
-    logoutAccess,
-  } = useAppAccess();
+  const { setupComplete, loading: accessLoading, mode } = useAppAccess();
   const { backendOnline, checking, checkBackend } = useDevBackendGate();
 
   useEffect(() => {
@@ -1556,11 +1544,6 @@ function AppGate() {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    if (!cloudProfile) return;
-    void prefetchBootFriends();
-  }, [cloudProfile]);
 
   useEffect(() => {
     setHomeReady(false);
@@ -1631,24 +1614,8 @@ function AppGate() {
     Boolean(activeProfile) &&
     (bootDone || (bootPhase === "preparing" && guestAutoPath));
 
-  if (accessBan?.blocked) {
-    return (
-      <>
-          <BannedScreen
-          info={accessBan}
-          onDismiss={() => {
-            clearAccessBan();
-            logoutAccess();
-            void signOut();
-          }}
-        />
-      </>
-    );
-  }
-
   return (
     <AmbientAudioProvider>
-      <AppAccessBootstrap />
       {showBootLoader ? (
         <LoadingScreen
           key={bootDone && awaitingHome ? "home-loader" : "boot-loader"}
