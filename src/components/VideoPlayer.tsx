@@ -19,8 +19,6 @@ import { compareEpisodes, episodeCodeLabel, episodeDisplayTitle, nextEpisode, pr
 import { useProfile } from "../context/ProfileContext";
 import { useNotifications } from "../context/NotificationContext";
 import { achievementUnlockNotifications } from "../lib/achievementNotifications";
-import { useAppAccess } from "../context/AppAccessContext";
-import { useGuestPlaybackMeter } from "../hooks/useGuestPlaybackMeter";
 import type { CastDevice, MediaItem } from "../types/media";
 import { PosterImage } from "./PosterImage";
 import { CastDialog } from "./CastDialog";
@@ -240,7 +238,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   const actionPulseTimerRef = useRef<number | null>(null);
   const pendingSurfaceTapRef = useRef<number | null>(null);
   const lastSurfaceTapRef = useRef<{ at: number; xRatio: number } | null>(null);
-  const { isGuest, guestAccessBlocked } = useAppAccess();
 
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(false);
@@ -251,7 +248,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   const [isFullscreen, setIsFullscreen] = useState(false);
   /** Scrub / volume drag: niente setCurrentTime dal timeupdate. */
   const controlsBusyRef = useRef(false);
-  const [guestBlocked, setGuestBlocked] = useState(false);
   const [showEpisodes, setShowEpisodes] = useState(false);
   const [showUpNext, setShowUpNext] = useState(false);
   const [autoplaySeconds, setAutoplaySeconds] = useState<number | null>(null);
@@ -567,8 +563,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     setBootLoading(true);
     setBuffering(false);
     setPlaybackError(null);
-    setGuestBlocked(isGuest && guestAccessBlocked);
-    setPlaying(!(isGuest && guestAccessBlocked));
+    setPlaying(true);
     setCastDevice(null);
     setQualityOptions([]);
     setSelectedQuality(-1);
@@ -577,7 +572,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     setShowQualityMenu(false);
     setShowSubtitleMenu(false);
     setActiveCueText(null);
-  }, [media.id, effectiveStreamUrl, effectiveIsHls, isGuest, guestAccessBlocked]);
+  }, [media.id, effectiveStreamUrl, effectiveIsHls]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -621,20 +616,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       }
     };
   }, [profileId, media.id, media.title, remotePlayback]);
-
-  useEffect(() => {
-    if (!isGuest) {
-      setGuestBlocked(false);
-      return;
-    }
-    if (guestAccessBlocked) {
-      setGuestBlocked(true);
-      setPlaying(false);
-      videoRef.current?.pause();
-    }
-  }, [isGuest, guestAccessBlocked]);
-
-  useGuestPlaybackMeter(isGuest && playing && !guestBlocked);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -1702,27 +1683,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
           <div className="rounded-full border border-white/15 bg-black/45 p-3 shadow-lg">
             <Loader2 className="h-7 w-7 animate-spin text-white/85" />
-          </div>
-        </div>
-      )}
-
-      {guestBlocked && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 px-6 backdrop-blur-sm">
-          <div className="max-w-md text-center">
-            <p className="font-display text-2xl font-semibold text-white">
-              Limite giornaliero raggiunto
-            </p>
-            <p className="mt-3 text-[14px] leading-relaxed text-white/75">
-              Come ospite puoi guardare fino a 1 ora. Crea un account per
-              continuare senza limiti.
-            </p>
-            <button
-              type="button"
-              onClick={handleBack}
-              className="mt-6 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black"
-            >
-              Torna indietro
-            </button>
           </div>
         </div>
       )}
