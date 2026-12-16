@@ -3,27 +3,11 @@ import type {
   Profile,
   UpdateProfileInput,
 } from "../types/profile";
-import {
-  isAppAccessSetupComplete,
-  readAppAccessMode,
-} from "./appAccess";
-import { getSupabase } from "./supabaseClient";
-
 const PROFILES_PREFIX = "branchefy-web-profiles";
 const PINS_PREFIX = "branchefy-web-profile-pins";
 
-export async function resolveWebProfilesScope(): Promise<string | null> {
-  if (!isAppAccessSetupComplete()) return null;
-
-  const mode = readAppAccessMode();
-  if (mode === "guest") return "guest";
-
-  const supabase = getSupabase();
-  if (!supabase) return null;
-
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user?.id;
-  return userId ? `user:${userId}` : null;
+export async function resolveWebProfilesScope(): Promise<string> {
+  return "device";
 }
 
 function profilesKey(scope: string): string {
@@ -57,45 +41,7 @@ function withPinState(scope: string, profiles: Profile[]): Profile[] {
   }));
 }
 
-const DEVICE_MIGRATION_KEY = "branchefy-web-profiles-device-migrated";
-
-function migrateLegacyProfilesToDevice(): void {
-  try {
-    if (localStorage.getItem(DEVICE_MIGRATION_KEY) === "true") return;
-    const merged = new Map<string, Profile>();
-    const mergedPins: Record<string, string> = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      if (key.startsWith(PROFILES_PREFIX + ":")) {
-        const raw = localStorage.getItem(key);
-        if (!raw) continue;
-        const rows = JSON.parse(raw) as Profile[];
-        if (Array.isArray(rows)) {
-          for (const row of rows) if (row?.id) merged.set(row.id, row);
-        }
-      } else if (key.startsWith(PINS_PREFIX + ":")) {
-        const raw = localStorage.getItem(key);
-        if (!raw) continue;
-        const pins = JSON.parse(raw) as Record<string, string>;
-        if (pins && typeof pins === "object") Object.assign(mergedPins, pins);
-      }
-    }
-    const currentRaw = localStorage.getItem(profilesKey("device"));
-    if (currentRaw) {
-      const current = JSON.parse(currentRaw) as Profile[];
-      if (Array.isArray(current)) for (const row of current) if (row?.id) merged.set(row.id, row);
-    }
-    localStorage.setItem(profilesKey("device"), JSON.stringify([...merged.values()]));
-    localStorage.setItem(pinsKey("device"), JSON.stringify(mergedPins));
-    localStorage.setItem(DEVICE_MIGRATION_KEY, "true");
-  } catch {
-    // Keep legacy records untouched if browser storage is temporarily unavailable.
-  }
-}
-
 function readProfilesRaw(scope: string): Profile[] {
-  if (scope === "device") migrateLegacyProfilesToDevice();
   try {
     const raw = localStorage.getItem(profilesKey(scope));
     if (!raw) return [];
@@ -111,11 +57,7 @@ function writeProfiles(scope: string, profiles: Profile[]) {
 }
 
 async function requireScope(): Promise<string> {
-  const scope = await resolveWebProfilesScope();
-  if (!scope) {
-    throw new Error("Accedi o continua come ospite prima di gestire i profili.");
-  }
-  return scope;
+  return resolveWebProfilesScope();
 }
 
 export async function fetchWebProfiles(): Promise<Profile[]> {

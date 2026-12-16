@@ -130,18 +130,6 @@ export async function setProfileAvatar(
     });
   }
 
-  if (sourcePath.startsWith("data:")) {
-    const { syncDataUrlAvatarToCloud } = await import("./cloudAvatar");
-    await syncDataUrlAvatarToCloud(sourcePath).catch((err) => {
-      console.warn("[cloudAvatar] upload failed:", err);
-    });
-  } else {
-    const { syncLocalProfileAvatarToCloud } = await import("./cloudAvatar");
-    await syncLocalProfileAvatarToCloud(profileId).catch((err) => {
-      console.warn("[cloudAvatar] upload failed:", err);
-    });
-  }
-
   return profile;
 }
 
@@ -155,8 +143,6 @@ export async function setProfileAvatarFromBytes(
       bytes: Array.from(bytes),
     });
     invalidateProfileAvatarCache(profileId);
-    const { syncLocalProfileAvatarToCloud } = await import("./cloudAvatar");
-    await syncLocalProfileAvatarToCloud(profileId).catch(() => {});
     return profile;
   }
 
