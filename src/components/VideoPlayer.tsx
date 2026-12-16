@@ -18,7 +18,6 @@ import {
 import { compareEpisodes, episodeCodeLabel, episodeDisplayTitle, nextEpisode, prevEpisode } from "../lib/browse";
 import { useProfile } from "../context/ProfileContext";
 import { useNotifications } from "../context/NotificationContext";
-import { achievementUnlockNotifications } from "../lib/achievementNotifications";
 import type { CastDevice, MediaItem } from "../types/media";
 import { PosterImage } from "./PosterImage";
 import { CastDialog } from "./CastDialog";
@@ -328,7 +327,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
             remotePlayback.catalogPrefix === "raiplay")
         ) {
           try {
-            const unlocks = await saveStreamingWatchProgress(profileId, {
+            await saveStreamingWatchProgress(profileId, {
               catalogPrefix: remotePlayback.catalogPrefix,
               contentType: remotePlayback.contentType,
               titleId:
@@ -347,9 +346,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
               positionSecs: position,
               durationSecs: dur > 0 ? dur : undefined,
             });
-            for (const item of achievementUnlockNotifications(unlocks)) {
-              notify(item);
-            }
           } catch {
             // silent
           }
@@ -1092,11 +1088,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       if (sid) {
         const elapsed = Math.floor((Date.now() - sessionStartRef.current) / 1000);
         void updateWatchSession(sid, elapsed);
-        void endWatchSession(sid, true).then((unlocks) => {
-          for (const item of achievementUnlockNotifications(unlocks)) {
-            notify(item);
-          }
-        });
+        void endWatchSession(sid, true);
         sessionIdRef.current = null;
       }
       setPlaying(false);

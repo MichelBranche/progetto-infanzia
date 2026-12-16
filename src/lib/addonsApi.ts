@@ -17,9 +17,6 @@ import type {
 } from "../types/stremio";
 import type { CanPlayResult } from "./parentalApi";
 import type { PlayerStreamAudioLanguage } from "./playerAudioLanguage";
-import type { AchievementUnlock } from "./achievements";
-import { isWatchCompletedRatio, streamingCompletionKey } from "./achievements";
-import { recordCompletion } from "./achievementsApi";
 import type { StreamingListInput } from "./myList";
 import {
   listDevStreamingList,
@@ -372,28 +369,13 @@ export async function resolveMediasetStream(
 export async function saveStreamingWatchProgress(
   profileId: string,
   input: StreamingWatchProgressInput,
-): Promise<AchievementUnlock[]> {
+): Promise<void> {
   if (!usesBackendApi()) {
     saveDevStreamingWatchProgress(profileId, input);
   } else {
     await invoke("update_streaming_watch_progress_cmd", { profileId, input });
   }
   window.dispatchEvent(new CustomEvent("branchefy:streaming-progress-changed"));
-
-  if (!isWatchCompletedRatio(input.positionSecs, input.durationSecs)) {
-    return [];
-  }
-
-  try {
-    return await recordCompletion(
-      profileId,
-      streamingCompletionKey(input),
-      "streaming",
-      input.titleName,
-    );
-  } catch {
-    return [];
-  }
 }
 
 export async function getStreamingWatchProgress(
