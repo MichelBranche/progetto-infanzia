@@ -34,7 +34,7 @@ Push su `main` → Vercel deploya da `web/client/vite.config.ts` che punta alla 
 
 | Feature | Desktop | Web |
 |---------|---------|-----|
-| Catalogo streaming, auth, chat | ✅ | ✅ |
+| Cataloghi, ricerca e riproduzione | ✅ | ✅ |
 | Profili SQLite | ✅ | ✅ (via API) |
 | Cast DLNA | ✅ | ❌ |
 | Watch party LAN | ✅ | ❌ |
