@@ -39,10 +39,7 @@ import { STREMIO_ADDONS_ENABLED, isBuiltinStreamingCatalog } from "../lib/featur
 import { streamingListKey } from "../lib/myList";
 import { useMyList } from "../lib/useMyList";
 import type { PlayableStream, StremioMeta, StremioMetaPreview } from "../types/stremio";
-import type { WatchPartySession } from "../types/watchParty";
-import { useWatchPartySync } from "../hooks/useWatchPartySync";
 import { useProfile } from "../context/ProfileContext";
-import { useCloudAccount } from "../context/CloudAccountContext";
 import { VideoPlayer } from "./VideoPlayer";
 import { PlayerLoadingScreen } from "./PlayerLoadingScreen";
 import { YouTubePlayer, youtubeVideoIdFromStreamUrl } from "./YouTubePlayer";
@@ -100,8 +97,6 @@ interface AddonWatchPageProps extends AddonWatchTarget {
   onToggleFavorite?: (id: string) => void;
   onToggleStreamingList?: (preview: StremioMetaPreview) => void;
   onEdit?: (id: string) => void;
-  watchPartySession?: WatchPartySession | null;
-  onWatchPartySessionChange?: (session: WatchPartySession | null) => void;
 }
 
 function StreamPickModal({
@@ -180,8 +175,6 @@ export function AddonWatchPage({
   onToggleFavorite,
   onToggleStreamingList,
   onEdit,
-  watchPartySession,
-  onWatchPartySessionChange,
 }: AddonWatchPageProps) {
   const isSc = catalogPrefix === "sc" && !!slug;
   const isSaturn = catalogPrefix === "saturn" && !!slug;
@@ -192,12 +185,6 @@ export function AddonWatchPage({
   const isBuiltin =
     isSc || isSaturn || isLoonex || isYoutube || isRaiplay || isMediaset;
   const { activeProfile } = useProfile();
-  const { profile: cloudProfile } = useCloudAccount();
-  const profileName = activeProfile?.name ?? "Utente";
-  const watchPartySessionRef = useRef(watchPartySession);
-  watchPartySessionRef.current = watchPartySession;
-  const onWatchPartySessionChangeRef = useRef(onWatchPartySessionChange);
-  onWatchPartySessionChangeRef.current = onWatchPartySessionChange;
   const [meta, setMeta] = useState<StremioMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -229,58 +216,11 @@ export function AddonWatchPage({
   const userPlaybackStartedRef = useRef(false);
   const playbackGenerationRef = useRef(0);
   const seasonLoadRef = useRef(new Map<number, Promise<StremioMeta["videos"]>>());
-  /** Sync live senza riscrivere la session React (evita reconnect Broadcast). */
-  const partySyncRef = useRef({
-    playing: watchPartySession?.room.playing ?? false,
-    position: watchPartySession?.room.positionSecs ?? 0,
-  });
-
   useEffect(() => {
     initialAutoplayDoneRef.current = false;
     userPlaybackStartedRef.current = false;
     playbackGenerationRef.current = 0;
   }, [metaId, slug, catalogPrefix, contentType, initialVideoId, initialPreferredVideoId]);
-
-  useEffect(() => {
-    if (!watchPartySession || watchPartySession.role !== "guest") return;
-    partySyncRef.current = {
-      playing: watchPartySession.room.playing,
-      position: watchPartySession.room.positionSecs,
-    };
-  }, [
-    watchPartySession?.room.code,
-    watchPartySession?.role,
-    watchPartySession?.room.content.mediaId,
-  ]);
-
-  useWatchPartySync({
-    session:
-      watchPartySession?.role === "guest" && !playback
-        ? watchPartySession
-        : null,
-    profileId,
-    profileName,
-    cloudUserId: cloudProfile?.id,
-    playing: partySyncRef.current.playing,
-    currentTime: partySyncRef.current.position,
-    onRemoteSync: (nextPlaying, position) => {
-      partySyncRef.current = { playing: nextPlaying, position };
-    },
-    onGuestRoomContent: (content) => {
-      const session = watchPartySessionRef.current;
-      if (!session || session.role !== "guest") return;
-      if (
-        session.room.content.mediaId === content.mediaId &&
-        session.room.content.contentKind === content.contentKind
-      ) {
-        return;
-      }
-      onWatchPartySessionChangeRef.current?.({
-        ...session,
-        room: { ...session.room, content },
-      });
-    },
-  });
 
   const loadEpisodeProgress = useCallback(async () => {
     if (!isBuiltin || !slug || !meta) {
@@ -397,13 +337,7 @@ export function AddonWatchPage({
       const loadProgress = () => pendingResume ?? loadStreamResume(videoId);
 
       if (!stream.needsDebrid) {
-        const resume =
-          watchPartySession?.role === "guest"
-            ? {
-                watchPosition: partySyncRef.current.position,
-                watchDuration: undefined,
-              }
-            : await loadProgress();
+        const resume = await loadProgress();
         setPlayback({ stream, videoId, videoTitle, ...resume });
         setStreamPick(null);
         return;
@@ -417,13 +351,7 @@ export function AddonWatchPage({
           stream.fileIdx,
           stream.sources ?? [],
         );
-        const resume =
-          watchPartySession?.role === "guest"
-            ? {
-                watchPosition: partySyncRef.current.position,
-                watchDuration: undefined,
-              }
-            : await loadProgress();
+        const resume = await loadProgress();
         setPlayback({ stream: resolved, videoId, videoTitle, ...resume });
         setStreamPick(null);
       } catch (err) {
@@ -432,7 +360,7 @@ export function AddonWatchPage({
         setResolving(false);
       }
     },
-    [profileId, watchPartySession?.role, loadStreamResume],
+    [profileId, loadStreamResume],
   );
 
   useEffect(() => {
@@ -561,10 +489,7 @@ export function AddonWatchPage({
       });
       // Stream e progresso sono indipendenti: partono insieme, non in fila.
       const progressVideoId = isMovie ? meta.id : episodeId;
-      const pendingResume =
-        watchPartySession?.role === "guest"
-          ? undefined
-          : loadStreamResume(progressVideoId);
+      const pendingResume = loadStreamResume(progressVideoId);
       try {
         const audioLang = readPlayerAudioLanguage();
         const streams = isSc
@@ -627,7 +552,6 @@ export function AddonWatchPage({
       metaId,
       slug,
       loadStreamResume,
-      watchPartySession,
     ],
   );
 
@@ -912,8 +836,6 @@ export function AddonWatchPage({
             void startPlayback(videoId, video?.title?.trim() || meta.name);
           }}
           onResolveNextEpisode={isSc ? resolveNextEpisodeId : undefined}
-          watchPartySession={watchPartySession}
-          onWatchPartySessionChange={onWatchPartySessionChange}
           onStreamAudioLanguageChange={
             isSc ? handleStreamAudioLanguage : undefined
           }
@@ -922,11 +844,6 @@ export function AddonWatchPage({
             void startPlayback(playback.videoId, playback.videoTitle);
           }}
           onBack={() => {
-            if (watchPartySession) {
-              onWatchPartySessionChange?.(null);
-              void onBack();
-              return;
-            }
             setLaunching(null);
             setPlayback(null);
             void loadEpisodeProgress();
@@ -948,18 +865,14 @@ export function AddonWatchPage({
   }
 
   if (loading) {
-    const guestParty = watchPartySession?.role === "guest";
     const isLiveSlug =
       (isRaiplay || isMediaset) &&
       (slug ?? metaId).toLowerCase().startsWith("live-");
     // Chi arriva già diretto al player vede la stessa schermata di avvio,
     // non uno spinner intermedio con un'estetica diversa.
-    if (initialVideoId || isLiveSlug || guestParty) {
+    if (initialVideoId || isLiveSlug) {
       return (
         <PlayerLoadingScreen
-          subtitle={
-            guestParty ? "Caricamento del titolo condiviso dall'host…" : undefined
-          }
           onCancel={onBack}
         />
       );
