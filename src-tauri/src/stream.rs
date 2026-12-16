@@ -5,7 +5,7 @@ use crate::network::stream_http_base;
 use crate::torrent::TorrentEngine;
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{header, HeaderMap, Response, StatusCode},
     response::IntoResponse,
     routing::{get, post},
