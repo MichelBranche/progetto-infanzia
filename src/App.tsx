@@ -1046,8 +1046,6 @@ function AppContent({
         devMode={devMode}
         onNavigate={handleNav}
         badgeCounts={sidebarBadges}
-        alertDots={sidebarAlertDots}
-        profileFriendAlertCount={pendingFriendRequests}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onOpenSearch={handleOpenSearch}
