@@ -8,7 +8,6 @@ mod debrid;
 mod dev_admin;
 mod html_text;
 mod image_palette;
-mod friend_presence;
 mod import_media;
 mod media_ops;
 mod models;
@@ -18,7 +17,6 @@ mod profiles;
 mod profile_avatar;
 mod loonex_catalog;
 mod loonex_playback;
-mod mangadex;
 mod welib;
 mod youtube_catalog;
 mod youtube_playback;
@@ -39,7 +37,6 @@ mod stremio;
 mod tmdb;
 mod torrent;
 mod transcode;
-mod watch_party;
 mod watcher;
 mod web_invoke;
 
@@ -49,7 +46,7 @@ use debrid::DebridConfig;
 use import_media::{add_media, AddMediaInput};
 use media_ops::{delete_media, update_media, UpdateMediaInput};
 use models::{
-    CastDevice, CastPosition, FriendRecord, Library, MediaCollection, MediaItem, PosterAsset,
+    CastDevice, CastPosition, Library, MediaCollection, MediaItem, PosterAsset,
     ScanResult, StreamInfo,
 };
 use parental::{CanPlayResult, ProfileLimits, UpdateProfileLimitsInput, WatchSession};
@@ -67,19 +64,12 @@ use stremio::{
 };
 use tauri::{AppHandle, Manager, State};
 use torrent::TorrentEngine;
-use friend_presence::{
-    new_presence_registry, set_device_presence, DevicePresence, LanFriendPresence,
-    PresenceRegistry,
-};
-use watch_party::{WatchPartyContent, WatchPartyRegistry, WatchPartyRoomInfo};
 
 pub struct AppState {
     db: Arc<Database>,
     media_root: parking_lot::RwLock<std::path::PathBuf>,
     addon_proxy: Arc<AddonProxyRegistry>,
     torrent: Arc<TorrentEngine>,
-    watch_party: Arc<WatchPartyRegistry>,
-    presence: PresenceRegistry,
 }
 
 fn build_library(
@@ -2246,142 +2236,6 @@ fn toggle_streaming_list_cmd(
     )
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CreateWatchPartyInput {
-    profile_name: String,
-    media_id: String,
-    title: String,
-    stream_url: String,
-    is_hls: bool,
-    poster_url: Option<String>,
-    content_kind: String,
-}
-
-#[tauri::command]
-fn get_friend_code_cmd(state: State<'_, AppState>, profile_id: String) -> Result<String, String> {
-    state.db.get_or_create_friend_code(&profile_id)
-}
-
-#[tauri::command]
-fn list_friends_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-) -> Result<Vec<FriendRecord>, String> {
-    state.db.list_friends(&profile_id)
-}
-
-#[tauri::command]
-fn add_friend_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    friend_code: String,
-    display_name: Option<String>,
-) -> Result<FriendRecord, String> {
-    state.db.add_friend(
-        &profile_id,
-        &friend_code,
-        display_name.as_deref().unwrap_or(""),
-    )
-}
-
-#[tauri::command]
-fn remove_friend_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    friend_code: String,
-) -> Result<(), String> {
-    state.db.remove_friend(&profile_id, &friend_code)
-}
-
-#[tauri::command]
-async fn sync_lan_friends_presence_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    display_name: String,
-    deep_scan: Option<bool>,
-    cloud_friend_code: Option<String>,
-    avatar_url: Option<String>,
-) -> Result<Vec<LanFriendPresence>, String> {
-    let friend_code = state.db.get_or_create_friend_code(&profile_id)?;
-    set_device_presence(
-        &state.presence,
-        DevicePresence {
-            profile_id: profile_id.clone(),
-            friend_code: friend_code.clone(),
-            display_name: display_name.clone(),
-            cloud_friend_code: cloud_friend_code
-                .map(|c| c.trim().to_uppercase())
-                .filter(|c| !c.is_empty()),
-            avatar_url: avatar_url.filter(|u| !u.trim().is_empty()),
-        },
-    );
-
-    friend_presence::sync_lan_presence(
-        state.db.as_ref(),
-        &profile_id,
-        &friend_code,
-        &display_name,
-        deep_scan.unwrap_or(false),
-    )
-    .await
-}
-
-#[tauri::command]
-fn create_watch_party_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    input: CreateWatchPartyInput,
-) -> Result<WatchPartyRoomInfo, String> {
-    let host_ip = network::lan_host_label();
-    let stream_url = if input.stream_url.contains("127.0.0.1") {
-        if input.content_kind == "local" {
-            network::lan_stream_url(&input.media_id).unwrap_or(input.stream_url)
-        } else if let Some(proxy_id) = input.stream_url.split("/remote/").nth(1) {
-            let proxy_id = proxy_id.split('?').next().unwrap_or(proxy_id);
-            network::lan_remote_url(proxy_id).unwrap_or(input.stream_url)
-        } else {
-            input.stream_url
-        }
-    } else {
-        input.stream_url
-    };
-
-    state.watch_party.create_room(
-        profile_id,
-        input.profile_name,
-        WatchPartyContent {
-            media_id: input.media_id,
-            title: input.title,
-            stream_url,
-            is_hls: input.is_hls,
-            poster_url: input.poster_url,
-            content_kind: input.content_kind,
-        },
-        host_ip.clone(),
-    )
-}
-
-#[tauri::command]
-fn get_watch_party_cmd(
-    state: State<'_, AppState>,
-    room_code: String,
-) -> Result<WatchPartyRoomInfo, String> {
-    state
-        .watch_party
-        .get_room(&room_code)
-        .ok_or_else(|| "Stanza non trovata o scaduta".into())
-}
-
-#[tauri::command]
-fn close_watch_party_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    room_code: String,
-) -> Result<(), String> {
-    state.watch_party.close_room(&room_code, &profile_id)
-}
-
 #[tauri::command]
 fn get_media_root(state: State<'_, AppState>) -> Result<String, String> {
     Ok(state
@@ -2487,22 +2341,12 @@ fn init_app(handle: &AppHandle) -> Result<AppState, String> {
         .unwrap_or_else(|_| std::env::temp_dir());
     let torrent_engine = Arc::new(TorrentEngine::new(cache_dir.join("branchefy-torrents")));
 
-    let watch_party = Arc::new(WatchPartyRegistry::new());
-    let presence = new_presence_registry();
 
     let db_stream = db.clone();
     let proxy_stream = addon_proxy.clone();
     let torrent_stream = torrent_engine.clone();
-    let party_stream = watch_party.clone();
-    let presence_stream = presence.clone();
     tauri::async_runtime::spawn(async move {
-        stream::start_server(
-            db_stream,
-            proxy_stream,
-            torrent_stream,
-            party_stream,
-            presence_stream,
-        )
+        stream::start_server(db_stream, proxy_stream, torrent_stream)
         .await;
     });
 
@@ -2511,8 +2355,6 @@ fn init_app(handle: &AppHandle) -> Result<AppState, String> {
         media_root,
         addon_proxy,
         torrent: torrent_engine,
-        watch_party,
-        presence,
     })
 }
 
@@ -2621,14 +2463,6 @@ pub fn run() {
             toggle_favorite,
             list_streaming_list_cmd,
             toggle_streaming_list_cmd,
-            get_friend_code_cmd,
-            list_friends_cmd,
-            add_friend_cmd,
-            remove_friend_cmd,
-            sync_lan_friends_presence_cmd,
-            create_watch_party_cmd,
-            get_watch_party_cmd,
-            close_watch_party_cmd,
             get_media_root,
             add_media_cmd,
             update_media_cmd,
@@ -2642,7 +2476,6 @@ pub fn run() {
             cast_transport_cmd,
             cast_position_cmd,
             get_lan_host_cmd,
-            mangadex::mangadex_fetch_cmd,
             welib::welib_popular_cmd,
             welib::welib_search_cmd,
             image_palette::extract_image_palette_cmd,

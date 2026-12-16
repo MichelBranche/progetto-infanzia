@@ -1,6 +1,5 @@
 use crate::addon_proxy::AddonProxyRegistry;
 use crate::db::Database;
-use crate::friend_presence::new_presence_registry;
 use crate::profiles::{CreateProfileInput, Profile, UpdateProfileInput};
 use crate::settings::{AppSettings, UpdateSettingsInput};
 use crate::stremio::{
@@ -8,7 +7,6 @@ use crate::stremio::{
     StremioMeta, StremioMetaPreview,
 };
 use crate::torrent::TorrentEngine;
-use crate::watch_party::{WatchPartyRegistry, WatchPartyRoomInfo};
 use crate::AppState;
 use serde::Deserialize;
 use serde_json::Value;
@@ -44,16 +42,12 @@ pub async fn init_web_state() -> Result<Arc<AppState>, String> {
 
     let addon_proxy = Arc::new(AddonProxyRegistry::new());
     let torrent_engine = Arc::new(TorrentEngine::new(torrent_cache_dir));
-    let watch_party = Arc::new(WatchPartyRegistry::new());
-    let presence = new_presence_registry();
 
     Ok(Arc::new(AppState {
         db,
         media_root: parking_lot::RwLock::new(std::path::PathBuf::new()),
         addon_proxy,
         torrent: torrent_engine,
-        watch_party,
-        presence,
     }))
 }
 
@@ -810,52 +804,6 @@ pub async fn dispatch_web_command(
             });
             ok(task.await.map_err(|e| format!("Errore cast: {e}"))?)
         }
-        "get_friend_code_cmd" => {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Args {
-                profile_id: String,
-            }
-            let parsed: Args = parse_args(args)?;
-            ok(state.db.get_or_create_friend_code(&parsed.profile_id)?)
-        }
-        "list_friends_cmd" => {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Args {
-                profile_id: String,
-            }
-            let parsed: Args = parse_args(args)?;
-            ok(state.db.list_friends(&parsed.profile_id)?)
-        }
-        "add_friend_cmd" => {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Args {
-                profile_id: String,
-                friend_code: String,
-                display_name: Option<String>,
-            }
-            let parsed: Args = parse_args(args)?;
-            ok(state.db.add_friend(
-                &parsed.profile_id,
-                &parsed.friend_code,
-                parsed.display_name.as_deref().unwrap_or(""),
-            )?)
-        }
-        "remove_friend_cmd" => {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Args {
-                profile_id: String,
-                friend_code: String,
-            }
-            let parsed: Args = parse_args(args)?;
-            state
-                .db
-                .remove_friend(&parsed.profile_id, &parsed.friend_code)?;
-            ok(())
-        }
         "get_library" => ok(crate::models::Library {
             items: vec![],
             collections: vec![],
@@ -1350,8 +1298,6 @@ pub fn stream_state_from_app(state: &AppState) -> Arc<crate::stream::StreamState
         db: state.db.clone(),
         addon_proxy: state.addon_proxy.clone(),
         torrent: state.torrent.clone(),
-        watch_party: state.watch_party.clone(),
-        presence: state.presence.clone(),
     })
 }
 
@@ -1429,5 +1375,4 @@ type _WebTypes = (
     StremioMeta,
     StreamingContinueItem,
     StreamingEpisodeProgress,
-    WatchPartyRoomInfo,
 );
