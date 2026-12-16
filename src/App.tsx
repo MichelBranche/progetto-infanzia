@@ -605,7 +605,6 @@ function AppContent({
   }, [streamingPreviews, streamingRows]);
 
   const continueHomeRow = useMemo(() => {
-    if (isGuest) return null;
     const posterCatalog = dedupeStreamingPreviews([
       ...catalogIndex,
       ...streamingRows.flatMap((row) => row.items),
@@ -630,7 +629,6 @@ function AppContent({
     catalogIndex,
     streamingRows,
     applyMyListToBrowseItems,
-    isGuest,
   ]);
 
   const forYouHomeRow = useMemo(() => {
