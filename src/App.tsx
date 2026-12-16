@@ -632,7 +632,6 @@ function AppContent({
   ]);
 
   const forYouHomeRow = useMemo(() => {
-    if (isGuest) return null;
     const excludeKeys = new Set<string>();
     for (const item of streamingContinue) {
       excludeKeys.add(
@@ -660,7 +659,6 @@ function AppContent({
       items: applyMyListToBrowseItems(row.items),
     };
   }, [
-    isGuest,
     streamingContinue,
     catalogIndex,
     streamingRows,
