@@ -41,7 +41,43 @@ function withPinState(scope: string, profiles: Profile[]): Profile[] {
   }));
 }
 
+const DEVICE_MIGRATION_KEY = "branchefy-web-profiles-device-migrated";
+
+function migrateLegacyProfilesToDevice(): void {
+  try {
+    if (localStorage.getItem(DEVICE_MIGRATION_KEY) === "true") return;
+    const merged = new Map<string, Profile>();
+    const mergedPins: Record<string, string> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      if (key.startsWith(PROFILES_PREFIX + ":")) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const rows = JSON.parse(raw) as Profile[];
+        if (Array.isArray(rows)) for (const row of rows) if (row?.id) merged.set(row.id, row);
+      } else if (key.startsWith(PINS_PREFIX + ":")) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const pins = JSON.parse(raw) as Record<string, string>;
+        if (pins && typeof pins === "object") Object.assign(mergedPins, pins);
+      }
+    }
+    const currentRaw = localStorage.getItem(profilesKey("device"));
+    if (currentRaw) {
+      const current = JSON.parse(currentRaw) as Profile[];
+      if (Array.isArray(current)) for (const row of current) if (row?.id) merged.set(row.id, row);
+    }
+    localStorage.setItem(profilesKey("device"), JSON.stringify([...merged.values()]));
+    localStorage.setItem(pinsKey("device"), JSON.stringify(mergedPins));
+    localStorage.setItem(DEVICE_MIGRATION_KEY, "true");
+  } catch {
+    // Legacy records remain untouched if browser storage is unavailable.
+  }
+}
+
 function readProfilesRaw(scope: string): Profile[] {
+  if (scope === "device") migrateLegacyProfilesToDevice();
   try {
     const raw = localStorage.getItem(profilesKey(scope));
     if (!raw) return [];
