@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Plus, Pencil, Trash2, Lock, Settings2 } from "lucide-react";
 import { useProfile } from "../context/ProfileContext";
-import { useAppAccess } from "../context/AppAccessContext";
 import { isBrowserDevMode } from "../lib/tauriEnv";
 import { isWebShell } from "../lib/runtimeInvoke";
 import { BootLiquidBackground } from "./LiquidBackground";
@@ -17,9 +16,9 @@ import {
 } from "./profile/ProfileCustomizeForm";
 import { PROFILE_COLORS, PROFILE_EMOJIS } from "../types/profile";
 
-const defaultCreateValue = (guest = false): ProfileCustomizeValue => ({
+const defaultCreateValue = (): ProfileCustomizeValue => ({
   name: "",
-  role: guest ? "other" : "child",
+  role: "child",
   avatarColor: PROFILE_COLORS[0],
   accentColor: PROFILE_COLORS[1],
   avatarStyle: "emoji",
@@ -125,7 +124,6 @@ export function ProfileSelectScreen() {
     removeProfile,
     refreshProfiles,
   } = useProfile();
-  const { isGuest } = useAppAccess();
 
   const [creating, setCreating] = useState(false);
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
@@ -219,7 +217,7 @@ export function ProfileSelectScreen() {
             <ProfileCustomizeForm
               key="create"
               dockActions
-              initial={defaultCreateValue(isGuest)}
+              initial={defaultCreateValue()}
               submitLabel="Crea profilo"
               submitting={submitting}
               error={error}
