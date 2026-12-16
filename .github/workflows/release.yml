@@ -29,7 +29,7 @@ jobs:
             echo '- Scarica il file `.dmg` universale'
             echo '- Firma ad-hoc: tasto destro sull app → **Apri** → conferma'
             echo '- Aggiornamento automatico in-app non disponibile su Mac'
-            echo '- Al primo avvio concedi **Rete locale** se usi Watch Party LAN o cast'
+            echo '- Al primo avvio concedi **Rete locale** se usi cast'
             echo 'RELEASE_EOF'
           } >> "$GITHUB_OUTPUT"
 
@@ -58,10 +58,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
-          VITE_TENOR_API_KEY: ${{ secrets.VITE_TENOR_API_KEY }}
           CARGO_BUILD_JOBS: 1
         with:
           tagName: ${{ github.ref_name }}
