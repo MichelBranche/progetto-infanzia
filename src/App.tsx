@@ -16,7 +16,6 @@ import { HeroAmbientProvider } from "./context/HeroAmbientContext";
 import { HomeKeepAliveView } from "./components/HomeKeepAliveView";
 import { SectionBrowsePage } from "./components/SectionBrowsePage";
 import { CartoniBrowsePage } from "./components/CartoniBrowsePage";
-import { SportBrowsePage } from "./components/SportBrowsePage";
 import { ProfilePage, type ProfileTab } from "./components/ProfilePage";
 import { AppUpdaterProvider } from "./context/AppUpdaterContext";
 import { WebEssentialUpdateBanner } from "./components/WebEssentialUpdateBanner";
@@ -79,9 +78,7 @@ import {
   browseDetailAction,
   similarBrowseItems,
 } from "./lib/browseDetail";
-import type { MangaBrowseItem } from "./types/mangadex";
 import type { WelibBook } from "./types/welib";
-import { getMangaProgress } from "./lib/mangaProgress";
 import {
   AppFrame,
   HeroAmbientNavBridge,
@@ -97,8 +94,6 @@ import {
   BooksPage,
   DevConsolePage,
   FeedbackPage,
-  MangaDetailPage,
-  MangaPage,
   ParentalActivityPage,
   SearchOverlay,
   SettingsPage,
@@ -144,13 +139,6 @@ function AppContent({
     return parseLocationPath(window.location.pathname)?.title ?? null;
   });
   const [detailSimilar, setDetailSimilar] = useState<BrowseItem[]>([]);
-  const [mangaDetail, setMangaDetail] = useState<MangaBrowseItem | null>(null);
-  const [mangaReader, setMangaReader] = useState<{
-    mangaId: string;
-    chapterId: string;
-    mangaTitle: string;
-    initialPage?: number;
-  } | null>(null);
   const [bookDetail, setBookDetail] = useState<WelibBook | null>(null);
   const [bookReader, setBookReader] = useState<{
     book: WelibBook;
@@ -291,8 +279,6 @@ function AppContent({
       setSearchOpen(false);
       setSearchQuery("");
       setSeriesKey(null);
-      setMangaDetail(null);
-      setMangaReader(null);
       setBookDetail(null);
       setBookReader(null);
       setWatchingId(null);
@@ -348,8 +334,6 @@ function AppContent({
   const handleNav = (id: string) => {
     if (id === "invite") {
       setSeriesKey(null);
-      setMangaDetail(null);
-      setMangaReader(null);
       setBookDetail(null);
       setBookReader(null);
       setSearchOpen(false);
@@ -360,8 +344,6 @@ function AppContent({
     if ((id === "add" || id === "manage" || id === "settings" || id === "activity") && !isParent) return;
     if (id === "dev" && !devMode) return;
     setSeriesKey(null);
-    setMangaDetail(null);
-    setMangaReader(null);
     setBookDetail(null);
     setBookReader(null);
     if (id === "mylist") {
@@ -404,11 +386,6 @@ function AppContent({
   };
 
 
-  const handleOpenManga = useCallback((item: MangaBrowseItem) => {
-    setMangaReader(null);
-    setMangaDetail(item);
-  }, []);
-
   const handleOpenBook = useCallback((item: WelibBook) => {
     setBookReader(null);
     setBookDetail(item);
@@ -421,31 +398,6 @@ function AppContent({
   const handleListenBook = useCallback((item: WelibBook) => {
     setBookReader({ book: item, kind: "listen" });
   }, []);
-
-  const handleReadMangaChapter = useCallback(
-    (mangaId: string, chapterId: string, _chapterLabel: string | null) => {
-      const progress = getMangaProgress(activeProfile.id, mangaId);
-      const initialPage =
-        progress?.chapterId === chapterId ? progress.page : 0;
-      setMangaReader({
-        mangaId,
-        chapterId,
-        mangaTitle: mangaDetail?.title ?? "Manga",
-        initialPage,
-      });
-    },
-    [activeProfile.id, mangaDetail?.title],
-  );
-
-  const handleMangaReaderChapterChange = useCallback(
-    (chapterId: string, initialPage = 0) => {
-      setMangaReader((prev) =>
-        prev ? { ...prev, chapterId, initialPage } : null,
-      );
-    },
-    [],
-  );
-
 
   const continueRefreshScheduledRef = useRef(false);
   const scheduleContinueRefresh = useCallback(() => {
@@ -850,7 +802,7 @@ function AppContent({
 
   const sectionBrowseSubtitle = useMemo(() => {
     const base = sectionMeta[activeNav]?.subtitle ?? "";
-    if (activeNav === "film" || activeNav === "serie" || activeNav === "sport") return base;
+    if (activeNav === "film" || activeNav === "serie") return base;
     if (sectionStreamingCount > 0) {
       return `${base} · ${sectionStreamingCount.toLocaleString("it-IT")} titoli in streaming`;
     }
@@ -965,7 +917,7 @@ function AppContent({
     addonWatch || watchingId,
   );
   const stickyYtPaused = Boolean(
-    watchOverlayOpen || mangaReader || bookReader,
+    watchOverlayOpen || bookReader,
   );
   const { setForcePaused } = useAmbientAudioControls();
 
@@ -1060,8 +1012,7 @@ function AppContent({
             activeNav === "home" && !seriesKey ? "lf-home-scroll" : ""
           } ${
             (activeNav === "film" ||
-              activeNav === "serie" ||
-              activeNav === "sport") &&
+              activeNav === "serie") &&
             !seriesKey
               ? "lf-section-scroll"
               : ""
@@ -1088,29 +1039,6 @@ function AppContent({
                     onOpenDetail={handleOpenBrowseDetail}
                     onToggleStreamingList={handleToggleStreamingList}
                     enrichStreamingPreview={enrichListedPreview}
-                    />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey && activeNav === "manga" && !mangaDetail && (
-                  <SuspenseRoute>
-                    <MangaPage
-                      profileId={activeProfile.id}
-                      onOpenManga={handleOpenManga}
-                      allowAdult={isParent}
-                    />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey && activeNav === "manga" && mangaDetail && !mangaReader && (
-                  <SuspenseRoute>
-                    <MangaDetailPage
-                      mangaId={mangaDetail.id}
-                      profileId={activeProfile.id}
-                      initialItem={mangaDetail}
-                      allowAdult={isParent}
-                      onBack={() => setMangaDetail(null)}
-                      onReadChapter={handleReadMangaChapter}
                     />
                   </SuspenseRoute>
                 )}
@@ -1213,7 +1141,6 @@ function AppContent({
                       startTransition(() => setActiveNav("profile"));
                     }}
                     onOpenCartoni={() => handleNav("cartoni")}
-                    onOpenManga={() => handleNav("manga")}
                   />
                 )}
 
@@ -1236,31 +1163,10 @@ function AppContent({
                 )}
 
                 {!seriesKey &&
-                  activeNav === "sport" && (
-                  <SuspenseRoute>
-                    <SportBrowsePage
-                      title={sectionInfo?.title ?? "Sport"}
-                      subtitle={sectionBrowseSubtitle}
-                      syncing={syncingIndex}
-                      loading={streamingLoading && sectionBrowseItems.length === 0}
-                      items={sectionBrowseItems}
-                      streamingRows={streamingRowsWithoutTop10}
-                      onPlay={handlePlayNow}
-                      onPlayStreaming={handlePlayStreaming}
-                      onOpenDetail={handleOpenBrowseDetail}
-                      onOpenSeries={handleOpenSeries}
-                      onToggleStreamingList={handleToggleStreamingList}
-                    />
-                  </SuspenseRoute>
-                )}
-
-                {!seriesKey &&
                   activeNav !== "home" &&
                   activeNav !== "anime" &&
-                  activeNav !== "manga" &&
                   activeNav !== "libri" &&
                   activeNav !== "cartoni" &&
-                  activeNav !== "sport" &&
                   activeNav !== "profile" &&
                   activeNav !== "add" &&
                   activeNav !== "manage" &&
@@ -1294,15 +1200,12 @@ function AppContent({
 
       <WatchOverlayStack
         profileId={activeProfile.id}
-        isParent={isParent}
         addonWatch={addonWatch}
         setAddonWatch={setAddonWatch}
         watchingId={watchingId}
         watchAutoplay={watchAutoplay}
         detailSimilar={detailSimilar}
         setDetailSimilar={setDetailSimilar}
-        mangaReader={mangaReader}
-        setMangaReader={setMangaReader}
         bookReader={bookReader}
         setBookReader={setBookReader}
         refreshStreamingContinue={refreshStreamingContinue}
@@ -1313,7 +1216,6 @@ function AppContent({
         handlePlay={handlePlay}
         handleOpenSeries={handleOpenSeries}
         handleToggleStreamingList={handleToggleStreamingList}
-        handleMangaReaderChapterChange={handleMangaReaderChapterChange}
       />
     </AppFrame>
     </HeroAmbientProvider>

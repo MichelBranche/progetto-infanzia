@@ -6,16 +6,8 @@ import { SuspenseRoute } from "./AppShell";
 import {
   AddonWatchPage,
   BookReaderPage,
-  MangaReaderPage,
   WatchPage,
 } from "./lazyPages";
-
-export type MangaReaderState = {
-  mangaId: string;
-  chapterId: string;
-  mangaTitle: string;
-  initialPage?: number;
-};
 
 export type BookReaderState = {
   book: WelibBook;
@@ -24,15 +16,12 @@ export type BookReaderState = {
 
 interface WatchOverlayStackProps {
   profileId: string;
-  isParent: boolean;
   addonWatch: AddonWatchTarget | null;
   setAddonWatch: Dispatch<SetStateAction<AddonWatchTarget | null>>;
   watchingId: string | null;
   watchAutoplay: boolean;
   detailSimilar: BrowseItem[];
   setDetailSimilar: Dispatch<SetStateAction<BrowseItem[]>>;
-  mangaReader: MangaReaderState | null;
-  setMangaReader: Dispatch<SetStateAction<MangaReaderState | null>>;
   bookReader: BookReaderState | null;
   setBookReader: Dispatch<SetStateAction<BookReaderState | null>>;
   refreshStreamingContinue: () => void | Promise<void>;
@@ -45,10 +34,6 @@ interface WatchOverlayStackProps {
   handleToggleStreamingList: (
     preview: import("../types/stremio").StremioMetaPreview,
   ) => void;
-  handleMangaReaderChapterChange: (
-    chapterId: string,
-    initialPage?: number,
-  ) => void;
 }
 
 /**
@@ -57,15 +42,12 @@ interface WatchOverlayStackProps {
  */
 export function WatchOverlayStack({
   profileId,
-  isParent,
   addonWatch,
   setAddonWatch,
   watchingId,
   watchAutoplay,
   detailSimilar,
   setDetailSimilar,
-  mangaReader,
-  setMangaReader,
   bookReader,
   setBookReader,
   refreshStreamingContinue,
@@ -76,7 +58,6 @@ export function WatchOverlayStack({
   handlePlay,
   handleOpenSeries,
   handleToggleStreamingList,
-  handleMangaReaderChapterChange,
 }: WatchOverlayStackProps) {
   return (
     <>
@@ -125,21 +106,6 @@ export function WatchOverlayStack({
             />
           </SuspenseRoute>
         </div>
-      )}
-
-      {mangaReader && (
-        <SuspenseRoute>
-          <MangaReaderPage
-            mangaId={mangaReader.mangaId}
-            chapterId={mangaReader.chapterId}
-            mangaTitle={mangaReader.mangaTitle}
-            profileId={profileId}
-            initialPage={mangaReader.initialPage}
-            allowAdult={isParent}
-            onBack={() => setMangaReader(null)}
-            onChapterChange={handleMangaReaderChapterChange}
-          />
-        </SuspenseRoute>
       )}
 
       {bookReader && (
