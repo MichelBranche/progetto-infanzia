@@ -378,6 +378,7 @@ export async function saveStreamingWatchProgress(
   } else {
     await invoke("update_streaming_watch_progress_cmd", { profileId, input });
   }
+  window.dispatchEvent(new CustomEvent("branchefy:streaming-progress-changed"));
 
   if (!isWatchCompletedRatio(input.positionSecs, input.durationSecs)) {
     return [];

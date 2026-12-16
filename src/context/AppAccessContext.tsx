@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-type AppAccessMode = "local" | null;
+type AppAccessMode = "local" | "guest" | null;
 interface AppAccessContextValue {
   loading: boolean; setupComplete: boolean; mode: AppAccessMode;
   isGuest: boolean; isRegistered: boolean;
