@@ -191,7 +191,7 @@ export function ProfileSelectScreen() {
               </p>
               <p className="mt-0.5 text-[13px] text-text-muted">
                 {creating && isWebShell() && profiles.length === 0
-                  ? "Crea il tuo primo profilo locale per iniziare."
+                  ? "Il tuo account è attivo. Crea un profilo locale per iniziare."
                   : "Personalizza nome, ruolo e avatar"}
               </p>
             </div>

@@ -45,16 +45,8 @@ import {
   AppAccessProvider,
   useAppAccess,
 } from "./context/AppAccessContext";
-import { tryGrandfatherExistingInstall } from "./lib/appAccess";
 import { isWebShell } from "./lib/runtimeInvoke";
-import { AppAccessBootstrap, AppAccessScreen } from "./components/AppAccessScreen";
-import { EmailConfirmedPage } from "./components/EmailConfirmedPage";
-import { ResetPasswordPage } from "./components/ResetPasswordPage";
 import { WebAppInstallPage } from "./components/WebAppInstallPage";
-import {
-  isEmailConfirmedPath,
-  isResetPasswordPath,
-} from "./lib/authRoutes";
 import { isWebAppInstallPath } from "./lib/webAppRoutes";
 import { GuestUsageWidget } from "./components/GuestUsageWidget";
 import { StickyYouTubeDock } from "./components/StickyYouTubeDock";
@@ -1574,13 +1566,6 @@ function AppGate() {
     setHomeReady(false);
   }, [activeProfile?.id]);
 
-  useEffect(() => {
-    if (!isWebShell() && !profilesLoading && profiles.length > 0) {
-      tryGrandfatherExistingInstall(true);
-      syncFromStorage();
-    }
-  }, [profilesLoading, profiles.length, syncFromStorage]);
-
   const bootDone = bootPhase === "done";
   const guestAutoPath = setupComplete && mode === "guest";
 
@@ -1620,18 +1605,11 @@ function AppGate() {
   const showBootLoader = !bootDone || awaitingHome;
 
   const gateReady = !profilesLoading && !accessLoading;
-  const showAccess =
-    gateReady &&
-    bootDone &&
-    !activeProfile &&
-    !pendingProfile &&
-    !setupComplete;
   const showProfileSelect =
     gateReady &&
     bootDone &&
     !activeProfile &&
     !pendingProfile &&
-    !showAccess &&
     mode !== "guest";
 
   const handleHomeReady = useCallback(() => {
@@ -1641,7 +1619,6 @@ function AppGate() {
   if (bootDone && backendOnline === false) {
     return (
       <>
-        <AppAccessBootstrap />
         <DevBackendOfflineScreen
           checking={checking}
           onRetry={() => void checkBackend()}
@@ -1657,8 +1634,7 @@ function AppGate() {
   if (accessBan?.blocked) {
     return (
       <>
-        <AppAccessBootstrap />
-        <BannedScreen
+          <BannedScreen
           info={accessBan}
           onDismiss={() => {
             clearAccessBan();
@@ -1731,7 +1707,6 @@ function AppGate() {
       {bootDone && homeReady && <SupportNoticeModal />}
       {bootDone && homeReady && <AdminPrankOverlay />}
 
-      {showAccess && <AppAccessScreen />}
 
       {showProfileSelect && <ProfileSelectScreen />}
 
@@ -1756,20 +1731,6 @@ function AmbientStickyYouTube({ layout }: { layout: "boot" | "sticky" }) {
 }
 
 function App() {
-  if (
-    typeof window !== "undefined" &&
-    isEmailConfirmedPath(window.location.pathname)
-  ) {
-    return <EmailConfirmedPage />;
-  }
-
-  if (
-    typeof window !== "undefined" &&
-    isResetPasswordPath(window.location.pathname)
-  ) {
-    return <ResetPasswordPage />;
-  }
-
   if (
     typeof window !== "undefined" &&
     isWebAppInstallPath(window.location.pathname)
