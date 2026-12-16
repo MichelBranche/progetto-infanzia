@@ -709,16 +709,6 @@ pub async fn dispatch_web_command(
             let parsed: Args = parse_args(args)?;
             ok(state.db.profile_has_streaming_access(&parsed.profile_id)?)
         }
-        "mangadex_fetch_cmd" => {
-            #[derive(Deserialize)]
-            struct Args {
-                path: String,
-                #[serde(default)]
-                query: Option<String>,
-            }
-            let parsed: Args = parse_args(args)?;
-            ok(crate::mangadex::mangadex_fetch_cmd(parsed.path, parsed.query).await?)
-        }
         "welib_popular_cmd" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
