@@ -693,26 +693,6 @@ function AppContent({
     return rows;
   }, [unifiedHomeRows, cartoniHomeRow, forYouHomeRow]);
 
-  const homeCatalogRowsBeforeManga = useMemo(() => {
-    const rows = homeCatalogRows;
-    if (rows.length === 0) return rows;
-    const splitAt = Math.min(
-      rows.length,
-      Math.max(3, Math.ceil(rows.length * 0.55)),
-    );
-    return rows.slice(0, splitAt);
-  }, [homeCatalogRows]);
-
-  const homeCatalogRowsAfterManga = useMemo(() => {
-    const rows = homeCatalogRows;
-    if (rows.length === 0) return rows;
-    const splitAt = Math.min(
-      rows.length,
-      Math.max(3, Math.ceil(rows.length * 0.55)),
-    );
-    return rows.slice(splitAt);
-  }, [homeCatalogRows]);
-
   const homeStreamingPending =
     streamingLoading &&
     streamingRows.length === 0 &&
@@ -928,7 +908,6 @@ function AppContent({
 
   const homeAnimateEntrance = !homeEntranceDoneRef.current;
 
-  const sectionInfo = sectionMeta[activeNav];
 
   return (
     <HeroAmbientProvider>
@@ -1124,8 +1103,6 @@ function AppContent({
                     top10Row={top10Row}
                     liveHomeRow={liveHomeRow}
                     homeCatalogRows={homeCatalogRows}
-                    homeCatalogRowsBeforeManga={homeCatalogRowsBeforeManga}
-                    homeCatalogRowsAfterManga={homeCatalogRowsAfterManga}
                     streamingError={streamingError}
                     hasStreaming={hasStreaming}
                     platformPromoVariant={platformPromoVariant}
