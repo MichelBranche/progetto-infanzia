@@ -1,11 +1,9 @@
 mod addon_proxy;
-mod achievements;
 mod cast;
 mod catalog_search;
 mod smart_search;
 pub mod db;
 mod debrid;
-mod dev_admin;
 mod html_text;
 mod image_palette;
 mod import_media;
@@ -569,11 +567,6 @@ fn get_watch_history_cmd(
 }
 
 #[tauri::command]
-fn dev_local_dashboard_cmd(state: State<'_, AppState>) -> Result<dev_admin::DevLocalDashboard, String> {
-    dev_admin::local_dashboard(state.db.as_ref())
-}
-
-#[tauri::command]
 fn start_watch_session_cmd(
     state: State<'_, AppState>,
     profile_id: String,
@@ -596,68 +589,8 @@ fn end_watch_session_cmd(
     state: State<'_, AppState>,
     session_id: String,
     completed: bool,
-) -> Result<Vec<achievements::AchievementUnlock>, String> {
-    let session = state.db.get_watch_session_completion(&session_id)?;
-    state.db.end_watch_session(&session_id, completed)?;
-    if !completed {
-        return Ok(Vec::new());
-    }
-    let Some((profile_id, media_id, title, source_kind)) = session else {
-        return Ok(Vec::new());
-    };
-    achievements::record_completion(
-        &state.db,
-        &profile_id,
-        &format!("{source_kind}:{media_id}"),
-        source_kind.as_str(),
-        &title,
-        0,
-    )
-}
-
-#[tauri::command]
-fn get_achievements_state_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    cloud_friends_count: Option<i32>,
-) -> Result<achievements::ProfileAchievementsState, String> {
-    achievements::get_state(
-        &state.db,
-        &profile_id,
-        cloud_friends_count.unwrap_or(0),
-    )
-}
-
-#[tauri::command]
-fn sync_achievements_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    cloud_friends_count: Option<i32>,
-) -> Result<Vec<achievements::AchievementUnlock>, String> {
-    achievements::sync_profile(
-        &state.db,
-        &profile_id,
-        cloud_friends_count.unwrap_or(0),
-    )
-}
-
-#[tauri::command]
-fn record_completion_cmd(
-    state: State<'_, AppState>,
-    profile_id: String,
-    completion_key: String,
-    kind: String,
-    title: String,
-    cloud_friends_count: Option<i32>,
-) -> Result<Vec<achievements::AchievementUnlock>, String> {
-    achievements::record_completion(
-        &state.db,
-        &profile_id,
-        &completion_key,
-        &kind,
-        &title,
-        cloud_friends_count.unwrap_or(0),
-    )
+) -> Result<(), String> {
+    state.db.end_watch_session(&session_id, completed)
 }
 
 #[tauri::command]
@@ -2401,13 +2334,9 @@ pub fn run() {
             get_profile_limits_cmd,
             update_profile_limits_cmd,
             get_watch_history_cmd,
-            dev_local_dashboard_cmd,
             start_watch_session_cmd,
             update_watch_session_cmd,
             end_watch_session_cmd,
-            get_achievements_state_cmd,
-            sync_achievements_cmd,
-            record_completion_cmd,
             install_addon_cmd,
             remove_addon_cmd,
             list_addons_cmd,
