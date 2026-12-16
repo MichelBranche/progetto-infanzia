@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import { Film, Home, MoreHorizontal, Search, Tv } from "lucide-react";
 import { getNavSections, MOBILE_MORE_NAV_IDS, type NavItem } from "../data/nav";
 import { useAddons } from "../context/AddonsContext";
-import { useAppAccess } from "../context/AppAccessContext";
 import type { Profile } from "../types/profile";
 import { useMobileNavIndicator } from "../hooks/useMobileNavIndicator";
 import { useCompactShell } from "../context/MobileDeviceContext";
@@ -47,9 +46,8 @@ export function AppMobileNavBar({
   const dockRef = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const { hasStreaming } = useAddons();
-  const { isGuest } = useAppAccess();
 
-  const sections = getNavSections(profile, hasStreaming, devMode, isGuest);
+  const sections = getNavSections(profile, hasStreaming, devMode);
 
   const moreNav = useMemo(() => {
     const primary = new Set<string>(MOBILE_PRIMARY.map((item) => item.id));
@@ -121,7 +119,6 @@ export function AppMobileNavBar({
     moreOpen,
   ]);
 
-  const moreUnread = badgeCounts?.chats ?? 0;
 
   if (hidden || !isCompactShell) return null;
 
@@ -201,11 +198,6 @@ export function AppMobileNavBar({
                     strokeWidth={active ? 2.35 : 1.9}
                     aria-hidden
                   />
-                  {itemId === "more" && moreUnread > 0 && (
-                    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold tabular-nums text-void">
-                      {moreUnread > 9 ? "9+" : moreUnread}
-                    </span>
-                  )}
                 </span>
                 <span className="mobile-nav-item__label">{item.label}</span>
               </button>

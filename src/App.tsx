@@ -123,9 +123,9 @@ function AppContent({
 }) {
   const { isCompactShell } = useCompactShell();
   const platformPromoVariant = homePlatformPromoVariant(isCompactShell);
-  const { activeProfile, clearProfile, isParent } = useProfile();
-  const { profile: cloudProfile, user, signOut } = useCloudAccount();
-  const { isGuest, guestAccessBlocked, logoutAccess } = useAppAccess();
+  const { activeProfile, isParent } = useProfile();
+  const { profile: cloudProfile, user } = useCloudAccount();
+  const { isGuest, guestAccessBlocked } = useAppAccess();
   const { notify } = useNotifications();
   const devMode = isDevAdminEmail(cloudProfile?.email);
   usePreloadPlayerChunk();
@@ -318,11 +318,6 @@ function AppContent({
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-
-  const handleGuestRegister = useCallback(() => {
-    clearProfile();
-    logoutAccess();
-  }, [clearProfile, logoutAccess]);
 
   const ensureGuestCanPlay = useCallback(() => {
     if (isGuest && guestAccessBlocked) {
