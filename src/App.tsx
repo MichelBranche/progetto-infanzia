@@ -97,19 +97,9 @@ import {
   browseDetailAction,
   similarBrowseItems,
 } from "./lib/browseDetail";
-import { useWatchPartyInviteAlerts } from "./hooks/useWatchPartyInviteAlerts";
-import { WatchPartyHostProvider } from "./context/WatchPartyHostContext";
-import { joinCloudWatchParty } from "./lib/cloudWatchParty";
-import { ensureWatchPartyChat } from "./lib/cloudChat";
-import type { WatchPartySession } from "./types/watchParty";
 import type { MangaBrowseItem } from "./types/mangadex";
 import type { WelibBook } from "./types/welib";
 import { FRIEND_REQUESTS_EVENT } from "./lib/friendRequestsNavigation";
-import {
-  consumePendingWatchPartyInvite,
-  WATCH_PARTY_JOIN_EVENT,
-} from "./lib/watchPartyInviteNavigation";
-import { guestSessionFromInvitePayload } from "./lib/watchPartyInviteChatMessage";
 import { getMangaProgress } from "./lib/mangaProgress";
 import {
   AppFrame,
@@ -180,44 +170,7 @@ function AppContent({
     return parseLocationPath(window.location.pathname)?.title ?? null;
   });
   const [detailSimilar, setDetailSimilar] = useState<BrowseItem[]>([]);
-  const [partyGuestSession, setPartyGuestSession] = useState<WatchPartySession | null>(null);
   const [friendProfile, setFriendProfile] = useState<FriendProfileTarget | null>(null);
-  const handleJoinWatchPartyFromInvite = useCallback(
-    async (session: WatchPartySession) => {
-      if (session.relay === "cloud") {
-        try {
-          const room = await joinCloudWatchParty(session.room.code);
-          if (!room) {
-            notify({
-              kind: "info",
-              title: "Stanza non trovata",
-              message:
-                "La stanza potrebbe essere chiusa. Chiedi un nuovo invito all'host.",
-            });
-            return;
-          }
-          try {
-            await ensureWatchPartyChat(room.code);
-          } catch {
-            // join ok anche senza chat immediata
-          }
-          setPartyGuestSession({ role: "guest", room, relay: "cloud" });
-          return;
-        } catch (err) {
-          notify({
-            kind: "info",
-            title: "Impossibile unirsi",
-            message: err instanceof Error ? err.message : String(err),
-          });
-          return;
-        }
-      }
-      setPartyGuestSession(session);
-    },
-    [notify],
-  );
-
-  useWatchPartyInviteAlerts(handleJoinWatchPartyFromInvite);
   const [mangaDetail, setMangaDetail] = useState<MangaBrowseItem | null>(null);
   const [mangaReader, setMangaReader] = useState<{
     mangaId: string;
@@ -398,20 +351,13 @@ function AppContent({
       setProfileTab("friends");
       setActiveNav("profile");
     };
-    const joinWatchPartyFromChat = () => {
-      const payload = consumePendingWatchPartyInvite();
-      if (!payload) return;
-      void handleJoinWatchPartyFromInvite(guestSessionFromInvitePayload(payload));
-    };
     window.addEventListener("branchefy:open-chat", openChats);
     window.addEventListener(FRIEND_REQUESTS_EVENT, openFriendRequests);
-    window.addEventListener(WATCH_PARTY_JOIN_EVENT, joinWatchPartyFromChat);
     return () => {
       window.removeEventListener("branchefy:open-chat", openChats);
       window.removeEventListener(FRIEND_REQUESTS_EVENT, openFriendRequests);
-      window.removeEventListener(WATCH_PARTY_JOIN_EVENT, joinWatchPartyFromChat);
     };
-  }, [handleJoinWatchPartyFromInvite]);
+  }, []);
 
   const handleGuestRegister = useCallback(() => {
     clearProfile();
@@ -1107,7 +1053,7 @@ function AppContent({
   }, [ensureGuestCanPlay]);
 
   const watchOverlayOpen = Boolean(
-    partyGuestSession || addonWatch || watchingId || friendProfile,
+    addonWatch || watchingId || friendProfile,
   );
   const stickyYtPaused = Boolean(
     watchOverlayOpen || mangaReader || bookReader,
@@ -1322,9 +1268,6 @@ function AppContent({
                       streamingListKeys={streamingListKeys}
                       onPlayStreaming={handlePlayStreaming}
                       onToggleStreamingList={handleToggleStreamingList}
-                      onJoinSession={(session) => {
-                        setPartyGuestSession(session);
-                      }}
                       onOpenFriendProfile={setFriendProfile}
                       pendingFriendRequests={pendingFriendRequests}
                     />
@@ -1482,8 +1425,6 @@ function AppContent({
       <WatchOverlayStack
         profileId={activeProfile.id}
         isParent={isParent}
-        partyGuestSession={partyGuestSession}
-        setPartyGuestSession={setPartyGuestSession}
         addonWatch={addonWatch}
         setAddonWatch={setAddonWatch}
         watchingId={watchingId}
@@ -1608,12 +1549,11 @@ function AppGate() {
                 <ChatMessageAlertsProvider>
                   <ChatUnreadProvider>
                     <ChatPopupProvider>
-                      <WatchPartyHostProvider>
                         <AppContent
                           onHomeReady={handleHomeReady}
                           deferAmbient={showBootLoader}
                         />
-                      </WatchPartyHostProvider>
+
                     </ChatPopupProvider>
                   </ChatUnreadProvider>
                 </ChatMessageAlertsProvider>
