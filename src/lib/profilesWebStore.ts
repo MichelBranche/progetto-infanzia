@@ -3,27 +3,12 @@ import type {
   Profile,
   UpdateProfileInput,
 } from "../types/profile";
-import {
-  isAppAccessSetupComplete,
-  readAppAccessMode,
-} from "./appAccess";
-import { getSupabase } from "./supabaseClient";
-
 const PROFILES_PREFIX = "branchefy-web-profiles";
 const PINS_PREFIX = "branchefy-web-profile-pins";
 
-export async function resolveWebProfilesScope(): Promise<string | null> {
-  if (!isAppAccessSetupComplete()) return null;
-
-  const mode = readAppAccessMode();
-  if (mode === "guest") return "guest";
-
-  const supabase = getSupabase();
-  if (!supabase) return null;
-
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user?.id;
-  return userId ? `user:${userId}` : null;
+export async function resolveWebProfilesScope(): Promise<string> {
+  // Browser profiles belong to this installation/browser only; no account scope.
+  return "device";
 }
 
 function profilesKey(scope: string): string {
@@ -73,11 +58,7 @@ function writeProfiles(scope: string, profiles: Profile[]) {
 }
 
 async function requireScope(): Promise<string> {
-  const scope = await resolveWebProfilesScope();
-  if (!scope) {
-    throw new Error("Accedi o continua come ospite prima di gestire i profili.");
-  }
-  return scope;
+  return resolveWebProfilesScope();
 }
 
 export async function fetchWebProfiles(): Promise<Profile[]> {
