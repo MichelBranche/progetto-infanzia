@@ -294,7 +294,6 @@ export function AppTopNav({
       return;
     }
     closeProfileMenu();
-    closeFriendsMenu();
     setMoreOpen(true);
   };
 
@@ -561,7 +560,6 @@ export function AppTopNav({
                   <NavToolbarButton
                     onClick={() => {
                       closeProfileMenu();
-                      closeFriendsMenu();
                       onNavigate("profile");
                     }}
                     slidingActive={activeId === "profile"}
