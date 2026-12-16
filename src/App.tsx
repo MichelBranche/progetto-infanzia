@@ -296,7 +296,6 @@ function AppContent({
   const ensureGuestCanPlay = useCallback(() => true, []);  if (!activeProfile) return null;
 
   const handlePlay = useCallback((id: string) => {
-    if (!ensureGuestCanPlay()) return;
     const target = parseStreamingMediaId(id);
     if (!target) return;
     if (!STREMIO_ADDONS_ENABLED && !isBuiltinStreamingCatalog(target.catalogPrefix)) {
@@ -309,7 +308,6 @@ function AppContent({
   }, [ensureGuestCanPlay]);
 
   const handlePlayNow = useCallback((id: string) => {
-    if (!ensureGuestCanPlay()) return;
     const target = parseStreamingMediaId(id);
     if (!target) return;
     if (!STREMIO_ADDONS_ENABLED && !isBuiltinStreamingCatalog(target.catalogPrefix)) {
@@ -814,7 +812,6 @@ function AppContent({
       const action = browseDetailAction(browse);
       if (!action) return;
       if (action.type === "watch") {
-        if (!ensureGuestCanPlay()) return;
         setWatchAutoplay(false);
         setWatchingId(action.mediaId);
         return;
@@ -823,7 +820,6 @@ function AppContent({
         setSeriesKey(action.seriesKey);
         return;
       }
-      if (!ensureGuestCanPlay()) return;
       setAddonWatch(action.target);
     },
     [browsePool, ensureGuestCanPlay],
@@ -831,7 +827,6 @@ function AppContent({
 
   const handleStartAddonWatch = useCallback(
     (target: AddonWatchTarget) => {
-      if (!ensureGuestCanPlay()) return;
       setAddonWatch(target);
     },
     [ensureGuestCanPlay],
@@ -870,7 +865,6 @@ function AppContent({
   }, [activeNav, streamingPreviews, syncingIndex, refreshCatalog]);
 
   const handlePlayStreaming = useCallback((preview: StremioMetaPreview) => {
-    if (!ensureGuestCanPlay()) return;
     if (!STREMIO_ADDONS_ENABLED && !isBuiltinStreamingCatalog(preview.catalogPrefix)) {
       return;
     }
@@ -1133,7 +1127,6 @@ function AppContent({
                   activeNav !== "dev" &&
                   activeNav !== "feedback" &&
                   activeNav !== "invite" &&
-                  activeNav !== "chats" && (
                   <SectionBrowsePage
                     sectionId={activeNav}
                     title={sectionInfo?.title ?? activeNav}

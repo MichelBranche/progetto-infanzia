@@ -1208,7 +1208,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Non intercettare le scorciatoie mentre si digita (es. chat stanza):
+      // Non intercettare le scorciatoie mentre si digita (es. campi di testo):
       // altrimenti spazio/lettere metterebbero in pausa o muterebbero il video.
       const target = e.target as HTMLElement | null;
       if (
