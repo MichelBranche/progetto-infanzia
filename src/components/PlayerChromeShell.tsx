@@ -16,7 +16,6 @@ import {
   SkipBack,
   SkipForward,
   Subtitles,
-  Users,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -47,11 +46,9 @@ interface PlayerChromeShellProps {
   isFullscreen: boolean;
   isHls: boolean;
   scrubDisabled: boolean;
-  isPartyGuest: boolean;
   hasEpisodes: boolean;
   canCast: boolean;
   castingTo: string | null;
-  partySessionActive: boolean;
   cinemaAmbientOn: boolean;
   cinemaAmbientSupported: boolean;
   prevEp: MediaItem | null;
@@ -82,7 +79,6 @@ interface PlayerChromeShellProps {
   onToggleFullscreen: () => void;
   onOpenEpisodes: () => void;
   onOpenCast: () => void;
-  onOpenParty: () => void;
   onToggleCinemaAmbient: () => void;
   onStopCast: () => void;
   onPlayPrevEpisode?: () => void;
@@ -137,11 +133,9 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
   isFullscreen,
   isHls,
   scrubDisabled,
-  isPartyGuest,
   hasEpisodes,
   canCast,
   castingTo,
-  partySessionActive,
   cinemaAmbientOn,
   cinemaAmbientSupported,
   prevEp,
@@ -172,7 +166,6 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
   onToggleFullscreen,
   onOpenEpisodes,
   onOpenCast,
-  onOpenParty,
   onToggleCinemaAmbient,
   onStopCast,
   onPlayPrevEpisode,
@@ -269,18 +262,6 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
                 </PlayerChromeButton>
               )}
               <PlayerChromeButton
-                onClick={onOpenParty}
-                title="Guarda insieme"
-                aria-label="Guarda insieme"
-                className={
-                  partySessionActive
-                    ? "border-accent/40 bg-accent/15 text-accent hover:bg-accent/20"
-                    : ""
-                }
-              >
-                <Users className="h-4 w-4" />
-              </PlayerChromeButton>
-              <PlayerChromeButton
                 onClick={onToggleCinemaAmbient}
                 disabled={!cinemaAmbientSupported}
                 title={
@@ -339,10 +320,8 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
             <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-2">
               <PlayerChromeButton
                 onClick={onTogglePlay}
-                disabled={isPartyGuest}
                 size="lg"
                 aria-label={playing ? "Pausa" : "Play"}
-                title={isPartyGuest ? "Controlli gestiti dall'host" : undefined}
                 className="border-transparent bg-transparent shadow-none hover:bg-white/10 disabled:bg-transparent"
               >
                 {playing ? (
@@ -602,13 +581,6 @@ export const PlayerChromeShell = memo(function PlayerChromeShell({
                         <Cast className="h-4 w-4" /> Trasmetti
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={onOpenParty}
-                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] text-white/85 hover:bg-white/10"
-                    >
-                      <Users className="h-4 w-4" /> Guarda insieme
-                    </button>
                     <button
                       type="button"
                       onClick={onToggleCinemaAmbient}

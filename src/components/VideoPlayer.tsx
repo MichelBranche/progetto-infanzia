@@ -1,4 +1,4 @@
-﻿import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import Hls, { type Level, type MediaPlaylist } from "hls.js";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,7 +9,6 @@ import {
   saveStreamingWatchProgress,
 } from "../lib/addonsApi";
 import { PlayerLoadingScreen } from "./PlayerLoadingScreen";
-import { logCloudWatchEvent } from "../lib/cloudWatchSync";
 import {
   endWatchSession,
   startAddonWatchSession,
@@ -20,7 +19,6 @@ import { compareEpisodes, episodeCodeLabel, episodeDisplayTitle, nextEpisode, pr
 import { useProfile } from "../context/ProfileContext";
 import { useNotifications } from "../context/NotificationContext";
 import { achievementUnlockNotifications } from "../lib/achievementNotifications";
-import { useCloudAccount } from "../context/CloudAccountContext";
 import { useAppAccess } from "../context/AppAccessContext";
 import { useGuestPlaybackMeter } from "../hooks/useGuestPlaybackMeter";
 import type { CastDevice, MediaItem } from "../types/media";
@@ -33,14 +31,6 @@ import {
   type PlayerActionPulse,
 } from "./PlayerActionFeedback";
 import { CinemaAmbient } from "./CinemaAmbient";
-import { WatchPartyPanel } from "./WatchPartyPanel";
-import { useWatchPartySync, DRIFT_THRESHOLD_SEC } from "../hooks/useWatchPartySync";
-import { closeCloudWatchParty } from "../lib/cloudWatchParty";
-import { closeWatchParty } from "../lib/watchPartyApi";
-import { useWatchPartyHost } from "../context/WatchPartyHostContext";
-import { closeChatPopup } from "../lib/chatPopup";
-import { WatchPartyChatDock } from "./WatchPartyChatDock";
-import type { WatchPartySession } from "../types/watchParty";
 import {
   readCinemaAmbientEnabled,
   releaseCinemaAmbientResources,
@@ -124,8 +114,6 @@ interface VideoPlayerProps {
    * prova a risolvere l’episodio successivo in modo asincrono.
    */
   onResolveNextEpisode?: (currentId: string) => Promise<string | null>;
-  watchPartySession?: WatchPartySession | null;
-  onWatchPartySessionChange?: (session: WatchPartySession | null) => void;
   onStreamAudioLanguageChange?: (
     lang: PlayerStreamAudioLanguage,
   ) => void | Promise<void>;
@@ -217,8 +205,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       onBack,
       onPlayEpisode,
       onResolveNextEpisode,
-      watchPartySession: watchPartySessionProp,
-      onWatchPartySessionChange,
       onStreamAudioLanguageChange,
       onReady,
       onRetryStream,
@@ -227,10 +213,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   ) {
   const { activeProfile } = useProfile();
   const { notify } = useNotifications();
-  const { profile: cloudProfile } = useCloudAccount();
-  const { setHostSession } = useWatchPartyHost();
   const profileId = activeProfile?.id ?? "";
-  const profileName = activeProfile?.name ?? "Utente";
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -247,36 +230,19 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   const castDeviceRef = useRef<CastDevice | null>(null);
   const saveChainRef = useRef(Promise.resolve());
   const leavingRef = useRef(false);
-  const partySessionRef = useRef<WatchPartySession | null>(null);
-  const remoteSyncTargetRef = useRef<{
-    playing: boolean;
-    position: number;
-    receivedAt: number;
-  } | null>(null);
-  const pendingGuestSeekRef = useRef<number | null>(null);
-  const applyingPartyRemoteRef = useRef(false);
-  const syncSeekInFlightRef = useRef(false);
   const hostLiveTimeRef = useRef(0);
   const uiTimeFlushAtRef = useRef(0);
   const durationRef = useRef(0);
   const timeLabelRef = useRef<HTMLSpanElement>(null);
   const lastCueTextRef = useRef<string | null>(null);
   const TIME_UI_MS = 200;
-  const notifyPartySeekRef = useRef<(position: number, nextPlaying?: boolean) => void>(
-    () => {},
-  );
   const actionPulseIdRef = useRef(0);
   const actionPulseTimerRef = useRef<number | null>(null);
   const pendingSurfaceTapRef = useRef<number | null>(null);
   const lastSurfaceTapRef = useRef<{ at: number; xRatio: number } | null>(null);
   const { isGuest, guestAccessBlocked } = useAppAccess();
 
-  const [playing, setPlaying] = useState(() => {
-    if (watchPartySessionProp?.role === "guest") {
-      return watchPartySessionProp.room.playing;
-    }
-    return true;
-  });
+  const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -300,15 +266,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   const onRetryStreamRef = useRef(onRetryStream);
   onRetryStreamRef.current = onRetryStream;
   const [showCast, setShowCast] = useState(false);
-  const [showPartyPanel, setShowPartyPanel] = useState(false);
   const [cinemaAmbientOn, setCinemaAmbientOn] = useState(readCinemaAmbientEnabled);
   const [cinemaAmbientSupported, setCinemaAmbientSupported] = useState(true);
   const { isCompactShell } = useCompactShell();
-  const [partySession, setPartySession] = useState<WatchPartySession | null>(
-    watchPartySessionProp ?? null,
-  );
-  const [partyStreamUrl, setPartyStreamUrl] = useState(streamUrl);
-  const [partyIsHls, setPartyIsHls] = useState(isHls);
   const [castDevice, setCastDevice] = useState<CastDevice | null>(null);
   castDeviceRef.current = castDevice;
   const [qualityOptions, setQualityOptions] = useState<QualityOption[]>([]);
@@ -332,17 +292,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     audioOptions.length > 1 || Boolean(onStreamAudioLanguageChange);
   const [activeCueText, setActiveCueText] = useState<string | null>(null);
   const castingTo = castDevice?.name ?? null;
-  const effectiveStreamUrl = normalizePlaybackUrl(
-    partySession?.role === "guest" && partyStreamUrl ? partyStreamUrl : streamUrl,
-  );
-  const effectiveIsHls =
-    partySession?.role === "guest" && partyStreamUrl ? partyIsHls : isHls;
+  const effectiveStreamUrl = normalizePlaybackUrl(streamUrl);
+  const effectiveIsHls = isHls;
   const effectiveLicenseUrl = normalizePlaybackUrl(
     drmWidevineLicenseUrl?.trim() || "",
   );
   const usesWidevine = Boolean(effectiveLicenseUrl) && (isDash || !effectiveIsHls);
-  const isPartyGuest = partySession?.role === "guest";
-  const isPartyHost = partySession?.role === "host";
   const cinemaSupported = cinemaAmbientSupported && !usesWidevine && !castDevice;
   const cinemaActive = cinemaAmbientOn && cinemaSupported;
   const remoteProxyId = useMemo(
@@ -351,39 +306,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   );
   const canCast =
     isTauri() && Boolean(remoteProxyId || media.filePath);
-
-  const partyMediaId = useMemo(() => {
-    if (
-      remotePlayback?.catalogPrefix === "sc" &&
-      remotePlayback.slug &&
-      remotePlayback.titleId
-    ) {
-      const base = `sc:${remotePlayback.contentType}:${remotePlayback.titleId}:${remotePlayback.slug}`;
-      return remotePlayback.videoId ? `${base}:${remotePlayback.videoId}` : base;
-    }
-    if (
-      remotePlayback?.catalogPrefix === "saturn" &&
-      remotePlayback.slug
-    ) {
-      const base = `saturn:${remotePlayback.contentType}:${remotePlayback.slug}`;
-      return remotePlayback.videoId ? `${base}:${remotePlayback.videoId}` : base;
-    }
-    if (
-      remotePlayback?.catalogPrefix === "loonex" &&
-      remotePlayback.slug
-    ) {
-      const base = `loonex:${remotePlayback.contentType}:${remotePlayback.slug}`;
-      return remotePlayback.videoId ? `${base}:${remotePlayback.videoId}` : base;
-    }
-    if (
-      remotePlayback?.catalogPrefix === "raiplay" &&
-      remotePlayback.slug
-    ) {
-      const base = `raiplay:${remotePlayback.contentType}:${remotePlayback.slug}`;
-      return remotePlayback.videoId ? `${base}:${remotePlayback.videoId}` : base;
-    }
-    return media.id;
-  }, [media.id, remotePlayback]);
 
   const resumeAt = media.watchPosition ?? 0;
   const orderedEpisodes = useMemo(
@@ -432,14 +354,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
             for (const item of achievementUnlockNotifications(unlocks)) {
               notify(item);
             }
-            void logCloudWatchEvent({
-              titleName: remotePlayback.titleName ?? media.title,
-              contentType: remotePlayback.contentType,
-              catalogPrefix: remotePlayback.catalogPrefix,
-              slug: remotePlayback.slug,
-              episodeLabel: remotePlayback.episodeLabel,
-              secondsWatched: position,
-            });
           } catch {
             // silent
           }
@@ -448,10 +362,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         if (remotePlayback) return;
         try {
           await saveWatchProgress(profileId, media.id, position, dur || undefined);
-          void logCloudWatchEvent({
-            titleName: media.title,
-            secondsWatched: position,
-          });
         } catch {
           // silent
         }
@@ -996,292 +906,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     setPlaying(false);
   }, [castDevice]);
 
-  useEffect(() => {
-    setPartySession(watchPartySessionProp ?? null);
-  }, [watchPartySessionProp]);
-
-  partySessionRef.current = partySession;
-
-  useEffect(() => {
-    if (!partySession || partySession.role !== "guest") {
-      setPartyStreamUrl(streamUrl);
-      setPartyIsHls(isHls);
-    }
-  }, [streamUrl, isHls, partySession]);
-
-  const handleRemoteSync = useCallback((nextPlaying: boolean, position: number) => {
-    const receivedAt = Date.now();
-    remoteSyncTargetRef.current = {
-      playing: nextPlaying,
-      position,
-      receivedAt,
-    };
-    const video = videoRef.current;
-    if (!video) return;
-
-    applyingPartyRemoteRef.current = true;
-
-    const drift = Math.abs(video.currentTime - position);
-    const pausedDriftLimit = 0.18;
-    // Host heartbeat ~800ms: non cercare troppo spesso mentre riproduce.
-    const playingDriftLimit = Math.max(DRIFT_THRESHOLD_SEC, 1.15);
-    const shouldSeek =
-      video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-        ? true
-        : drift > (nextPlaying ? playingDriftLimit : pausedDriftLimit);
-
-    if (shouldSeek) {
-      syncSeekInFlightRef.current = true;
-      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-        pendingGuestSeekRef.current = position;
-      } else {
-        try {
-          video.currentTime = position;
-        } catch {
-          pendingGuestSeekRef.current = position;
-        }
-        setCurrentTime(position);
-        pendingGuestSeekRef.current = null;
-      }
-      window.setTimeout(() => {
-        syncSeekInFlightRef.current = false;
-      }, 700);
-    }
-
-    if (nextPlaying) {
-      if (video.paused) {
-        void video
-          .play()
-          .then(() => setPlaying(true))
-          .catch(() => setPlaying(false));
-      } else {
-        setPlaying(true);
-      }
-    } else {
-      if (video.playbackRate !== 1) video.playbackRate = 1;
-      if (!video.paused) video.pause();
-      setPlaying(false);
-    }
-
-    window.setTimeout(() => {
-      applyingPartyRemoteRef.current = false;
-    }, 350);
-  }, []);
-
-  useEffect(() => {
-    if (partySession?.role !== "guest") {
-      remoteSyncTargetRef.current = null;
-      pendingGuestSeekRef.current = null;
-      syncSeekInFlightRef.current = false;
-      const video = videoRef.current;
-      if (video && video.playbackRate !== 1) video.playbackRate = 1;
-      return;
-    }
-
-    const MAX_EXTRAPOLATE_SEC = 3;
-    // Oltre questo scarto si riallinea con un seek secco; sotto, si converge
-    // gradualmente variando la velocitÃ  di riproduzione (nessuno scatto visibile).
-    const HARD_SEEK_LIMIT_SEC = 1.0;
-    const RATE_CORRECT_MIN_SEC = 0.1;
-    const expectedTargetTime = (target: {
-      playing: boolean;
-      position: number;
-      receivedAt: number;
-    }) => {
-      if (!target.playing) return target.position;
-      // Estrapolazione con clock LOCALE del guest (receivedAt): immune allo
-      // sfasamento tra l'orologio dell'host e quello del guest.
-      const ageSec = (Date.now() - target.receivedAt) / 1000;
-      return target.position + Math.min(Math.max(ageSec, 0), MAX_EXTRAPOLATE_SEC);
-    };
-
-    const id = window.setInterval(() => {
-      const target = remoteSyncTargetRef.current;
-      const video = videoRef.current;
-      if (!target || !video || applyingPartyRemoteRef.current) {
-        return;
-      }
-
-      const expected = expectedTargetTime(target);
-
-      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-        if (pendingGuestSeekRef.current == null) {
-          pendingGuestSeekRef.current = expected;
-        }
-        return;
-      }
-
-      // drift firmato: >0 => guest AVANTI rispetto all'host, <0 => INDIETRO.
-      const drift = video.currentTime - expected;
-      const absDrift = Math.abs(drift);
-
-      if (target.playing) {
-        if (absDrift > HARD_SEEK_LIMIT_SEC) {
-          // Scarto grande (buffering lungo, salto): riallinea con un seek secco.
-          syncSeekInFlightRef.current = true;
-          try {
-            video.currentTime = expected;
-          } catch {
-            // ignore seek errors during buffering
-          }
-          setCurrentTime(expected);
-          if (video.playbackRate !== 1) video.playbackRate = 1;
-          window.setTimeout(() => {
-            syncSeekInFlightRef.current = false;
-          }, 700);
-        } else if (absDrift > RATE_CORRECT_MIN_SEC) {
-          // Scarto piccolo: converge in modo impercettibile modulando la velocitÃ 
-          // (guest indietro => accelera, guest avanti => rallenta). Niente seek,
-          // quindi nessuno scatto nÃ© buffering tra un heartbeat e l'altro.
-          const rate = Math.min(1.1, Math.max(0.9, 1 - drift * 0.6));
-          if (Math.abs(video.playbackRate - rate) > 0.005) {
-            video.playbackRate = rate;
-          }
-        } else if (video.playbackRate !== 1) {
-          // Allineati: torna a velocitÃ  normale.
-          video.playbackRate = 1;
-        }
-      } else {
-        if (video.playbackRate !== 1) video.playbackRate = 1;
-        if (absDrift > 0.12) {
-          syncSeekInFlightRef.current = true;
-          try {
-            video.currentTime = expected;
-          } catch {
-            // ignore seek errors during buffering
-          }
-          setCurrentTime(expected);
-          window.setTimeout(() => {
-            syncSeekInFlightRef.current = false;
-          }, 700);
-        }
-      }
-
-      if (target.playing && video.paused) {
-        void video.play().catch(() => {});
-        setPlaying(true);
-      } else if (!target.playing && !video.paused) {
-        video.pause();
-        setPlaying(false);
-      }
-
-      if (pendingGuestSeekRef.current != null) {
-        const pending = pendingGuestSeekRef.current;
-        syncSeekInFlightRef.current = true;
-        try {
-          video.currentTime = pending;
-        } catch {
-          return;
-        }
-        setCurrentTime(pending);
-        pendingGuestSeekRef.current = null;
-        window.setTimeout(() => {
-          syncSeekInFlightRef.current = false;
-        }, 700);
-      }
-    }, 400);
-
-    return () => {
-      window.clearInterval(id);
-      const video = videoRef.current;
-      if (video && video.playbackRate !== 1) video.playbackRate = 1;
-    };
-  }, [partySession?.role]);
-
-  const updatePartySession = useCallback(
-    (next: WatchPartySession | null) => {
-      setPartySession(next);
-      setHostSession(next);
-      onWatchPartySessionChange?.(next);
-    },
-    [onWatchPartySessionChange, setHostSession],
-  );
-  const updatePartySessionRef = useRef(updatePartySession);
-  updatePartySessionRef.current = updatePartySession;
-
-  const {
-    members: partyMembers,
-    connected: partyConnected,
-    error: partyError,
-    notifySeek: notifyPartySeek,
-  } = useWatchPartySync({
-    session: partySession,
-    profileId,
-    profileName,
-    cloudUserId: cloudProfile?.id,
-    playing,
-    currentTime,
-    getHostPosition: () => hostLiveTimeRef.current,
-    onRemoteSync: handleRemoteSync,
-    onGuestContent: (url, guestHls) => {
-      setPartyStreamUrl((prev) => {
-        if (prev === url) return prev;
-        bootDoneRef.current = false;
-        setBootLoading(true);
-        setBuffering(false);
-        return url;
-      });
-      setPartyIsHls(guestHls);
-    },
-    onGuestRoomContent: (content) => {
-      const session = partySessionRef.current;
-      if (!session || session.role !== "guest") return;
-      if (
-        session.room.content.mediaId === content.mediaId &&
-        session.room.content.streamUrl === content.streamUrl &&
-        session.room.content.contentKind === content.contentKind
-      ) {
-        return;
-      }
-      updatePartySessionRef.current({
-        ...session,
-        room: { ...session.room, content },
-      });
-    },
-  });
-
-  notifyPartySeekRef.current = notifyPartySeek;
-
-  const leaveParty = useCallback(async () => {
-    const closingCode = partySession?.room.code;
-    const closingRelay = partySession?.relay;
-    if (partySession?.role === "host") {
-      try {
-        if (partySession.relay === "cloud" && cloudProfile) {
-          await closeCloudWatchParty(partySession.room.code, cloudProfile.id);
-        } else {
-          await closeWatchParty(profileId, partySession.room.code);
-        }
-      } catch {
-        // ignore
-      }
-    }
-    updatePartySession(null);
-    if (closingCode && closingRelay === "cloud") {
-      closeChatPopup({ watchPartyCode: closingCode });
-    }
-  }, [partySession, profileId, cloudProfile, updatePartySession]);
-
-  const cloudProfileRef = useRef(cloudProfile);
-  cloudProfileRef.current = cloudProfile;
-
-  // Chiudi la stanza cloud solo a chiusura tab/finestra, non a ogni unmount
-  // React (Strict Mode / cambio overlay uccidevano la party a caso).
-  useEffect(() => {
-    const onPageHide = () => {
-      const session = partySessionRef.current;
-      const profile = cloudProfileRef.current;
-      if (session?.role === "host" && session.relay === "cloud" && profile) {
-        void closeCloudWatchParty(session.room.code, profile.id);
-      }
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, []);
-
   const seek = useCallback(
     async (time: number) => {
-      if (isPartyGuest) return;
       if (castDevice) {
         const clamped = Math.max(0, duration > 0 ? Math.min(duration, time) : time);
         setCurrentTime(clamped);
@@ -1307,24 +933,20 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         setShowUpNext(false);
         setAutoplaySeconds(null);
       }
-      if (isPartyHost) {
-        notifyPartySeek(time);
-      }
       // Niente setCurrentTime / resetHideTimer: il drag ha giÃ  i controlli su.
     },
-    [castDevice, duration, isPartyHost, isPartyGuest, notifyPartySeek],
+    [castDevice, duration],
   );
 
   const skip = useCallback(
     (delta: number) => {
-      if (isPartyGuest) return;
-      flashAction("skip", delta);
+        flashAction("skip", delta);
       const now =
         videoRef.current?.currentTime ?? hostLiveTimeRef.current ?? 0;
       const limit = duration > 0 ? duration : now + Math.abs(delta);
       void seek(Math.max(0, Math.min(limit, now + delta)));
     },
-    [duration, seek, isPartyGuest, flashAction],
+    [duration, seek, flashAction],
   );
 
   const togglePlay = useCallback(async () => {
@@ -1347,35 +969,22 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       flashAction("play");
       void video.play();
       setPlaying(true);
-      if (isPartyHost) {
-        notifyPartySeek(video.currentTime, true);
-      }
     } else {
       flashAction("pause");
       video.pause();
       setPlaying(false);
-      if (isPartyHost) {
-        notifyPartySeek(video.currentTime, false);
-      }
     }
     resetHideTimer();
   }, [
     castDevice,
     playing,
     resetHideTimer,
-    isPartyHost,
-    isPartyGuest,
-    notifyPartySeek,
     flashAction,
   ]);
 
   const onVideoSurfaceClick = useCallback(
     (e: MouseEvent<HTMLVideoElement>) => {
       e.stopPropagation();
-      if (isPartyGuest) {
-        resetHideTimer();
-        return;
-      }
       const rect = e.currentTarget.getBoundingClientRect();
       const xRatio =
         rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
@@ -1421,7 +1030,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         void togglePlay();
       }, 280);
     },
-    [isPartyGuest, resetHideTimer, skip, togglePlay],
+    [resetHideTimer, skip, togglePlay],
   );
 
   useEffect(() => {
@@ -1432,12 +1041,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       setCurrentTime(video.currentTime);
       hostLiveTimeRef.current = video.currentTime;
       uiTimeFlushAtRef.current = Date.now();
-      if (applyingPartyRemoteRef.current || syncSeekInFlightRef.current) return;
       setPlaying(false);
       saveProgress(video.currentTime, video.duration);
-      if (partySessionRef.current?.role === "host") {
-        notifyPartySeekRef.current(video.currentTime, false);
-      }
     };
 
     const onPlaying = () => {
@@ -1445,45 +1050,11 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       setPlaybackError(null);
       markBootDone();
       if (applyingPartyRemoteRef.current || syncSeekInFlightRef.current) return;
-      if (partySessionRef.current?.role === "host") {
-        notifyPartySeekRef.current(video.currentTime, true);
-      }
     };
 
     const onLoaded = () => {
       setDuration(video.duration);
       durationRef.current = video.duration;
-      const guestSession = partySessionRef.current;
-      if (guestSession?.role === "guest") {
-        const target = remoteSyncTargetRef.current;
-        const startAt = (() => {
-          if (target) {
-            if (!target.playing) return target.position;
-            const ageSec = (Date.now() - target.receivedAt) / 1000;
-            return target.position + Math.min(Math.max(ageSec, 0), 3);
-          }
-          return (
-            pendingGuestSeekRef.current ?? guestSession.room.positionSecs
-          );
-        })();
-        if (startAt > 0 && startAt < video.duration - 0.5) {
-          syncSeekInFlightRef.current = true;
-          video.currentTime = startAt;
-          setCurrentTime(startAt);
-          window.setTimeout(() => {
-            syncSeekInFlightRef.current = false;
-          }, 700);
-        }
-        const shouldPlay = target?.playing ?? guestSession.room.playing;
-        setPlaying(shouldPlay);
-        if (shouldPlay) {
-          void video.play().catch(() => setPlaying(false));
-        } else {
-          video.pause();
-          markBootDone();
-        }
-        return;
-      }
       if (resumeAt > 5 && resumeAt < video.duration - 10) {
         video.currentTime = resumeAt;
         setCurrentTime(resumeAt);
@@ -1558,8 +1129,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
 
     const onWaiting = () => {
       if (controlsBusyRef.current) return;
-      // Non mostrare nulla per i seek di sync watch party.
-      if (applyingPartyRemoteRef.current || syncSeekInFlightRef.current) return;
       // Rebuffer a metÃ : spinner piccolo. Mai di nuovo la schermata di avvio.
       if (bootDoneRef.current) setBuffering(true);
     };
@@ -1680,26 +1249,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         return;
       }
 
-      if (isPartyGuest) {
-        const video = videoRef.current;
-        if (!video) return;
-        switch (e.key) {
-          case "Escape":
-            if (showEpisodes) setShowEpisodes(false);
-            else if (isFullscreen) exitFullscreen();
-            break;
-          case "m":
-            video.muted = !video.muted;
-            setMuted(video.muted);
-            resetHideTimer();
-            break;
-          case "f":
-            toggleFullscreen();
-            break;
-        }
-        return;
-      }
-
       switch (e.key) {
         case " ":
         case "k":
@@ -1744,7 +1293,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     exitFullscreen,
     togglePlay,
     skip,
-    isPartyGuest,
   ]);
 
   useEffect(() => {
@@ -1991,12 +1539,10 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         muted={muted}
         isFullscreen={isFullscreen}
         isHls={effectiveIsHls}
-        scrubDisabled={!effectiveStreamUrl || castDevice != null || isPartyGuest}
-        isPartyGuest={isPartyGuest}
+        scrubDisabled={!effectiveStreamUrl || castDevice != null}
         hasEpisodes={hasEpisodes}
         canCast={canCast}
         castingTo={castingTo}
-        partySessionActive={Boolean(partySession)}
         cinemaAmbientOn={cinemaActive}
         cinemaAmbientSupported={cinemaSupported}
         prevEp={prevEp ?? null}
