@@ -1,7 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { runtimeInvoke as invoke } from "./runtimeInvoke";
 import type { Library, MediaItem, ScanResult, StreamInfo, AddMediaInput, UpdateMediaInput, PosterAsset, CastDevice, CastPosition } from "../types/media";
-import { syncAchievements } from "./achievementsApi";
 
 function emptyLibrary(): Library {
   return {
@@ -67,7 +66,6 @@ export async function toggleFavorite(
     profileId,
     mediaId,
   });
-  void syncAchievements(profileId);
   return added;
 }
 
