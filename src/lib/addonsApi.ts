@@ -1,4 +1,5 @@
-import { runtimeInvoke as invoke, usesBackendApi } from "./runtimeInvoke";
+import { isTauri } from "@tauri-apps/api/core";
+import { runtimeInvoke as invoke } from "./runtimeInvoke";
 import { normalizePlaybackUrl } from "./streamUrl";
 import type {
   DebridConfig,
@@ -19,7 +20,10 @@ import type { CanPlayResult } from "./parentalApi";
 import type { PlayerStreamAudioLanguage } from "./playerAudioLanguage";
 import type { StreamingListInput } from "./myList";
 import {
+  getDevStreamingWatchProgress,
+  listDevStreamingContinue,
   listDevStreamingList,
+  listDevStreamingTitleProgress,
   listDevStreamingWatchHistory,
   saveDevStreamingWatchProgress,
   toggleDevStreamingList,
@@ -370,10 +374,10 @@ export async function saveStreamingWatchProgress(
   profileId: string,
   input: StreamingWatchProgressInput,
 ): Promise<void> {
-  if (!usesBackendApi()) {
-    saveDevStreamingWatchProgress(profileId, input);
-  } else {
+  if (isTauri()) {
     await invoke("update_streaming_watch_progress_cmd", { profileId, input });
+  } else {
+    saveDevStreamingWatchProgress(profileId, input);
   }
   window.dispatchEvent(new CustomEvent("branchefy:streaming-progress-changed"));
 }
@@ -386,19 +390,15 @@ export async function getStreamingWatchProgress(
   slug: string,
   videoId: string,
 ): Promise<[number, number | null] | null> {
-  const local = await invoke<[number, number | null] | null>(
+  if (!isTauri()) {
+    return getDevStreamingWatchProgress(
+      profileId, catalogPrefix, contentType, titleId, slug, videoId,
+    );
+  }
+  return invoke<[number, number | null] | null>(
     "get_streaming_watch_progress_cmd",
-    {
-      profileId,
-      catalogPrefix,
-      contentType,
-      titleId,
-      slug,
-      videoId,
-    },
-  ).catch(() => null);
-
-  return local;
+    { profileId, catalogPrefix, contentType, titleId, slug, videoId },
+  );
 }
 
 export async function listStreamingTitleProgress(
@@ -408,12 +408,11 @@ export async function listStreamingTitleProgress(
   titleId: string,
   slug: string,
 ): Promise<StreamingEpisodeProgress[]> {
+  if (!isTauri()) {
+    return listDevStreamingTitleProgress(profileId, catalogPrefix, contentType, titleId, slug);
+  }
   return invoke<StreamingEpisodeProgress[]>("list_streaming_title_progress_cmd", {
-    profileId,
-    catalogPrefix,
-    contentType,
-    titleId,
-    slug,
+    profileId, catalogPrefix, contentType, titleId, slug,
   });
 }
 
@@ -421,12 +420,9 @@ export async function getStreamingWatchHistory(
   profileId: string,
   limit = 50,
 ): Promise<StreamingContinueItem[]> {
-  if (!usesBackendApi()) {
-    return listDevStreamingWatchHistory(profileId, limit);
-  }
+  if (!isTauri()) return listDevStreamingWatchHistory(profileId, limit);
   return invoke<StreamingContinueItem[]>("get_streaming_watch_history_cmd", {
-    profileId,
-    limit,
+    profileId, limit,
   });
 }
 
@@ -434,8 +430,10 @@ export async function getStreamingContinue(
   profileId: string,
   limit = 20,
 ): Promise<StreamingContinueItem[]> {
-  const { getMergedStreamingContinue } = await import("./cloudStreamingProgress");
-  return getMergedStreamingContinue(profileId, limit);
+  if (!isTauri()) return listDevStreamingContinue(profileId, limit);
+  return invoke<StreamingContinueItem[]>("get_streaming_continue_cmd", {
+    profileId, limit,
+  });
 }
 
 export async function canPlayAddon(
@@ -538,9 +536,7 @@ export async function resolveTorrentSource(
 export async function listStreamingList(
   profileId: string,
 ): Promise<StremioMetaPreview[]> {
-  if (!usesBackendApi()) {
-    return listDevStreamingList(profileId);
-  }
+  if (!isTauri()) return listDevStreamingList(profileId);
   return invoke<StremioMetaPreview[]>("list_streaming_list_cmd", { profileId });
 }
 
@@ -548,8 +544,6 @@ export async function toggleStreamingList(
   profileId: string,
   item: StreamingListInput,
 ): Promise<boolean> {
-  if (!usesBackendApi()) {
-    return toggleDevStreamingList(profileId, item);
-  }
+  if (!isTauri()) return toggleDevStreamingList(profileId, item);
   return invoke<boolean>("toggle_streaming_list_cmd", { profileId, item });
 }

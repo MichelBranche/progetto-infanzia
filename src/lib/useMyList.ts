@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listStreamingList, toggleStreamingList } from "./addonsApi";
-import { syncAchievements } from "./achievementsApi";
 import {
   markStreamingInMyList,
   previewToListInput,
@@ -56,7 +55,6 @@ export function useMyList(profileId: string) {
           previewToListInput(preview),
         );
         await refresh();
-        void syncAchievements(profileId);
         return added;
       } catch {
         await refresh();
