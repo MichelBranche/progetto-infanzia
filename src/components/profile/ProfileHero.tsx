@@ -3,14 +3,13 @@ import { Pencil, Lock } from "lucide-react";
 import type { Profile } from "../../types/profile";
 import { roleLabel } from "../../types/profile";
 import { ProfileAvatar } from "../ProfileAvatar";
-import { OnlineDot, ProfileStat } from "./ProfileUi";
-import { Clock, Library, Users } from "lucide-react";
+import { ProfileStat } from "./ProfileUi";
+import { Clock, Library } from "lucide-react";
 
 interface ProfileHeroProps {
   profile: Profile;
   watchedCount: number;
   listCount: number;
-  onlineFriendsCount: number;
   onCustomize: () => void;
 }
 
@@ -18,7 +17,6 @@ export function ProfileHero({
   profile,
   watchedCount,
   listCount,
-  onlineFriendsCount,
   onCustomize,
 }: ProfileHeroProps) {
   const accent = profile.accentColor ?? profile.avatarColor;
@@ -56,7 +54,6 @@ export function ProfileHero({
           </h1>
 
           <span className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-fill px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-text-muted">
-            <OnlineDot online />
             {roleLabel(profile.role)}
           </span>
 
@@ -74,16 +71,10 @@ export function ProfileHero({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.08, duration: 0.45 }}
-          className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3"
+          className="mt-10 grid grid-cols-2 gap-3"
         >
           <ProfileStat label="Guardati" value={watchedCount} icon={Clock} />
           <ProfileStat label="In lista" value={listCount} icon={Library} />
-          <ProfileStat
-            label="Amici online"
-            value={onlineFriendsCount}
-            icon={Users}
-            className="col-span-2 sm:col-span-1"
-          />
         </motion.div>
       </div>
     </div>

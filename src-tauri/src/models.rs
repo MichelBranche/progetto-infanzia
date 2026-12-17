@@ -4,15 +4,6 @@ pub const STREAM_PORT: u16 = 17890;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FriendRecord {
-    pub friend_code: String,
-    pub display_name: String,
-    pub last_host: Option<String>,
-    pub added_at: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct MediaItem {
     pub id: String,
     pub title: String,

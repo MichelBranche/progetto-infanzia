@@ -1,4 +1,5 @@
-import { runtimeInvoke as invoke, usesBackendApi } from "./runtimeInvoke";
+import { isTauri } from "@tauri-apps/api/core";
+import { runtimeInvoke as invoke } from "./runtimeInvoke";
 
 export interface AppSettings {
   introSoundEnabled: boolean;
@@ -43,14 +44,26 @@ const DEFAULT_BROWSER_SETTINGS: AppSettings = {
   scProxyUrl: "",
 };
 
-export async function fetchSettings(): Promise<AppSettings> {
-  if (!usesBackendApi()) {
+function readBrowserSettings(): AppSettings {
+  try {
+    const raw = localStorage.getItem("branchefy-local-settings");
+    const saved = raw ? (JSON.parse(raw) as Partial<AppSettings>) : {};
     return {
       ...DEFAULT_BROWSER_SETTINGS,
+      ...saved,
       introSoundEnabled: readIntroSoundPref(),
       homeCardSoundsEnabled: readHomeCardSoundsPref(),
+      mediaRoot: "",
+      lastScan: undefined,
+      streamPort: DEFAULT_BROWSER_SETTINGS.streamPort,
     };
+  } catch {
+    return { ...DEFAULT_BROWSER_SETTINGS };
   }
+}
+
+export async function fetchSettings(): Promise<AppSettings> {
+  if (!isTauri()) return readBrowserSettings();
   return invoke<AppSettings>("get_settings_cmd");
 }
 
@@ -58,10 +71,13 @@ export async function updateSettings(
   profileId: string,
   input: UpdateSettingsInput,
 ): Promise<AppSettings> {
-  const settings = await invoke<AppSettings>("update_settings_cmd", {
-    profileId,
-    input,
-  });
+  const settings = isTauri()
+    ? await invoke<AppSettings>("update_settings_cmd", { profileId, input })
+    : (() => {
+        const next = { ...readBrowserSettings(), ...input };
+        localStorage.setItem("branchefy-local-settings", JSON.stringify(next));
+        return next;
+      })();
   if (input.introSoundEnabled !== undefined) {
     localStorage.setItem(INTRO_SOUND_KEY, String(input.introSoundEnabled));
   }
@@ -75,6 +91,9 @@ export async function updateSettings(
 }
 
 export async function setMediaRoot(path: string) {
+  if (!isTauri()) {
+    throw new Error("La libreria locale e la cartella media sono disponibili nell'app desktop.");
+  }
   return invoke<{ added: number; updated: number; removed: number; total: number }>(
     "set_media_root_cmd",
     { path },

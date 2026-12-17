@@ -1,21 +1,18 @@
 use crate::addon_proxy::AddonProxyRegistry;
 use crate::db::Database;
-use crate::friend_presence::{get_device_presence, PresenceHello, PresenceRegistry};
 use crate::models::STREAM_PORT;
 use crate::network::stream_http_base;
 use crate::torrent::TorrentEngine;
-use crate::watch_party::{self, WatchPartyRegistry, WsConnectParams};
 use axum::{
     body::Body,
-    extract::{ConnectInfo, Path, Query, State, WebSocketUpgrade},
+    extract::{Path, Query, State},
     http::{header, HeaderMap, Response, StatusCode},
     response::IntoResponse,
     routing::{get, post},
-    Json, Router,
+    Router,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::net::SocketAddr;
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
 use tokio_util::io::ReaderStream;
@@ -26,62 +23,17 @@ pub struct StreamState {
     pub db: Arc<Database>,
     pub addon_proxy: Arc<AddonProxyRegistry>,
     pub torrent: Arc<TorrentEngine>,
-    pub watch_party: Arc<WatchPartyRegistry>,
-    pub presence: PresenceRegistry,
-}
-
-#[derive(serde::Deserialize)]
-struct PresenceLookupQuery {
-    code: String,
-}
-
-async fn presence_whoami_handler(
-    State(state): State<Arc<StreamState>>,
-) -> impl IntoResponse {
-    match get_device_presence(&state.presence) {
-        Some(p) => (StatusCode::OK, Json(p)).into_response(),
-        None => StatusCode::NO_CONTENT.into_response(),
-    }
-}
-
-async fn presence_lookup_handler(
-    State(state): State<Arc<StreamState>>,
-    Query(query): Query<PresenceLookupQuery>,
-) -> impl IntoResponse {
-    let wanted = query.code.trim().to_uppercase();
-    match get_device_presence(&state.presence) {
-        Some(p) if p.friend_code.to_uppercase() == wanted => {
-            (StatusCode::OK, Json(p)).into_response()
-        }
-        _ => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
-async fn presence_hello_handler(
-    State(state): State<Arc<StreamState>>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    Json(body): Json<PresenceHello>,
-) -> impl IntoResponse {
-    let host = addr.ip().to_string();
-    let _ = state
-        .db
-        .update_friend_hosts_for_code(&body.friend_code, &host);
-    StatusCode::NO_CONTENT
 }
 
 pub async fn start_server(
     db: Arc<Database>,
     addon_proxy: Arc<AddonProxyRegistry>,
     torrent: Arc<TorrentEngine>,
-    watch_party: Arc<WatchPartyRegistry>,
-    presence: PresenceRegistry,
 ) {
     let state = Arc::new(StreamState {
         db,
         addon_proxy,
         torrent,
-        watch_party,
-        presence,
     });
 
     let app = build_stream_router::<Arc<StreamState>>().with_state(state);
@@ -129,7 +81,6 @@ where
         .route("/saturn-poster/{*path}", get(saturn_poster_handler))
         .route("/loonex-poster/{*path}", get(loonex_poster_handler))
         .route("/sc-image/{*path}", get(sc_image_handler))
-        .route("/mangadex-cover/{*path}", get(mangadex_cover_handler))
         .route(
             "/welib-book/{md5}",
             get(welib_book_handler).head(welib_book_head_handler),
@@ -153,10 +104,6 @@ where
             "/torrent/{id}",
             get(torrent_handler).head(torrent_head_handler),
         )
-        .route("/watch-party/ws", get(watch_party_ws_handler))
-        .route("/presence/whoami", get(presence_whoami_handler))
-        .route("/presence/lookup", get(presence_lookup_handler))
-        .route("/presence/hello", post(presence_hello_handler))
         .layer(cors)
 }
 
@@ -434,8 +381,6 @@ fn referer_for_image_url(url: &str) -> &'static str {
         "https://www.animesaturn.ac/"
     } else if lower.contains("streamingcommunity") || lower.contains("streamingunity") {
         "https://streamingcommunityz.recipes/"
-    } else if lower.contains("mangadex.org") {
-        "https://mangadex.org/"
     } else if lower.contains("x-cdn-x.com") || lower.contains("welib.org") {
         "https://welib.org/"
     } else {
@@ -588,25 +533,6 @@ async fn sc_image_handler(
         }
     }
     Err(last_err)
-}
-
-async fn mangadex_cover_handler(
-    Path(path): Path<String>,
-) -> Result<Response<Body>, StatusCode> {
-    let decoded = urlencoding::decode(&path).map_err(|_| StatusCode::BAD_REQUEST)?;
-    let rel = decoded
-        .replace('\\', "/")
-        .trim_start_matches('/')
-        .trim_start_matches("covers/")
-        .to_string();
-    if rel.is_empty() || rel.contains("..") {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let upstream = format!(
-        "https://uploads.mangadex.org/covers/{}",
-        rel.trim_start_matches('/')
-    );
-    serve_remote_image(&upstream).await
 }
 
 async fn saturn_poster_handler(
@@ -1014,13 +940,4 @@ async fn torrent_handler(
             .body(body)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
     }
-}
-
-async fn watch_party_ws_handler(
-    ws: WebSocketUpgrade,
-    Query(params): Query<WsConnectParams>,
-    State(state): State<Arc<StreamState>>,
-) -> impl IntoResponse {
-    let registry = state.watch_party.clone();
-    ws.on_upgrade(move |socket| watch_party::handle_socket(socket, registry, params))
 }

@@ -41,7 +41,6 @@ export interface NavSection {
 const primaryItems: NavItem[] = [
   { id: "home", label: "Home", icon: "Home" },
   { id: "anime", label: "Anime", icon: "Anime" },
-  { id: "manga", label: "Manga", icon: "Manga" },
   { id: "profile", label: "Profilo", icon: "User" },
   ...(STREMIO_ADDONS_ENABLED
     ? [{ id: "streaming", label: "In streaming", icon: "Wifi" as const }]
@@ -52,7 +51,6 @@ const browseItems: NavItem[] = [
   { id: "film", label: "Film", icon: "Film" },
   { id: "cartoni", label: "Cartoni", icon: "Sparkles" },
   { id: "serie", label: "Serie TV", icon: "Tv" },
-  { id: "sport", label: "Sport", icon: "Trophy" },
   { id: "capsula", label: "Capsula del tempo", icon: "Clock" },
   { id: "search", label: "Cerca", icon: "Search" },
 ];
@@ -66,12 +64,6 @@ const systemItems: NavItem[] = [
   { id: "activity", label: "Attività bambini", icon: "Activity" },
 ];
 
-const supportItems: NavItem[] = [
-  { id: "chats", label: "Messaggi", icon: "MessageCircle" },
-  { id: "feedback", label: "Feedback e richieste", icon: "MessageSquare" },
-  { id: "invite", label: "Invita amici", icon: "Share2" },
-];
-
 /**
  * Voci del menu mobile «Altro» (ordine UI).
  * Libri restano fuori nav in v1.0 (stack esistente ma non esposto).
@@ -79,12 +71,7 @@ const supportItems: NavItem[] = [
 export const MOBILE_MORE_NAV_IDS = [
   "cartoni",
   "anime",
-  "manga",
-  "sport",
   "capsula",
-  "chats",
-  "invite",
-  "feedback",
   "settings",
   "activity",
 ] as const;
@@ -102,35 +89,24 @@ export function getNavSections(
   profile: Profile | null,
   hasStreaming = false,
   devMode = false,
-  isGuest = false,
+  _isGuest = false,
 ): NavSection[] {
   if (!profile) return [];
 
   const isParent = isParentProfile(profile);
-  const guestHidden = new Set([
-    "profile",
-    "chats",
-    "invite",
-    "activity",
-    "streaming",
-  ]);
-
-  const filterGuest = (items: NavItem[]) =>
-    isGuest ? items.filter((item) => !guestHidden.has(item.id)) : items;
-
   const sections: NavSection[] = [
     {
       id: "primary",
-      items: filterGuest(filterItems(primaryItems, hasStreaming)),
+      items: filterItems(primaryItems, hasStreaming),
     },
     {
       id: "browse",
       label: "Esplora",
-      items: filterGuest(browseSectionItems()),
+      items: browseSectionItems(),
     },
   ];
 
-  if (isParent && !isGuest) {
+  if (isParent) {
     sections.push({
       id: "system",
       label: "Account",
@@ -138,11 +114,7 @@ export function getNavSections(
     });
   }
 
-  sections.push({
-    id: "support",
-    label: "Supporto",
-    items: filterGuest(supportItems),
-  });
+
 
   if (devMode) {
     sections.push({
@@ -177,16 +149,13 @@ export const sectionMeta: Record<string, { title: string; subtitle: string }> =
     },
     profile: {
       title: "Profilo",
-      subtitle: "Titoli guardati, lista personale e amici",
+      subtitle: "Titoli guardati e lista personale",
     },
     mylist: {
       title: "La mia Lista",
       subtitle: "Titoli salvati con + per guardarli dopo",
     },
-    friends: {
-      title: "Amici",
-      subtitle: "Codice amico cloud e guarda insieme online",
-    },
+
     settings: {
       title: "Impostazioni",
       subtitle: "Libreria, abbonamenti e controllo genitori",
@@ -195,22 +164,10 @@ export const sectionMeta: Record<string, { title: string; subtitle: string }> =
       title: "Attività bambini",
       subtitle: "Cosa hanno guardato i profili bambino",
     },
-    dev: {
-      title: "Area privata dev",
-      subtitle: "Utenti cloud, dispositivo locale e feedback utenti",
-    },
-    feedback: {
-      title: "Feedback e richieste",
-      subtitle: "Bug, suggerimenti, nuove funzioni e titoli da aggiungere",
-    },
-    invite: {
-      title: "Invita amici",
-      subtitle: "Link download o codice amico da condividere",
-    },
-    chats: {
-      title: "Messaggi",
-      subtitle: "Chat private, gruppi e stanze watch party",
-    },
+
+
+
+
     search: {
       title: "Cerca",
       subtitle: "Film, serie, anime e cataloghi streaming",
@@ -220,19 +177,13 @@ export const sectionMeta: Record<string, { title: string; subtitle: string }> =
       title: "Anime",
       subtitle: "Catalogo AnimeSaturn · Sub ITA e ITA",
     },
-    manga: {
-      title: "Manga",
-      subtitle: "Tabloid MangaDex · Novità, popolari e lettura online",
-    },
+
     cartoni: {
       title: "Cartoni",
       subtitle: "Loonex, YouTube e RaiPlay Bambini",
     },
     serie: { title: "Serie TV", subtitle: "Scopri nuove serie da guardare" },
-    sport: {
-      title: "Sport",
-      subtitle: "RaiPlay Sport · Eventi e programmi sportivi",
-    },
+
     capsula: {
       title: "Capsula del tempo",
       subtitle: "Classici e tesori rari",

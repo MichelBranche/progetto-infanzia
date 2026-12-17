@@ -7,7 +7,7 @@ App **desktop (Tauri)** e **web (Vercel)** condividono lo stesso frontend: `src/
 ## Sviluppo in browser (consigliato per UI)
 
 ```bash
-cp .env.example .env   # chiavi Supabase (una tantum)
+cp .env.example .env   # configurazione provider e API locali
 npm install
 npm run dev:browser    # → http://localhost:5173
 ```
@@ -34,10 +34,9 @@ Push su `main` → Vercel deploya da `web/client/vite.config.ts` che punta alla 
 
 | Feature | Desktop | Web |
 |---------|---------|-----|
-| Catalogo streaming, auth, chat | ✅ | ✅ |
+| Cataloghi, ricerca e riproduzione | ✅ | ✅ |
 | Profili SQLite | ✅ | ✅ (via API) |
 | Cast DLNA | ✅ | ❌ |
-| Watch party LAN | ✅ | ❌ |
 
 La **libreria file locali** non è nel prodotto v1.0 (cataloghi streaming only).
 

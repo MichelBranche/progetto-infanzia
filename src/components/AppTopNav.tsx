@@ -3,27 +3,19 @@ import { createPortal } from "react-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
-  ChevronDown,
   CircleUser,
   Home,
   MoreHorizontal,
   Search,
   Settings,
-  Users,
   X,
 } from "lucide-react";
 import { getNavSections, type NavItem } from "../data/nav";
 import { useAddons } from "../context/AddonsContext";
-import { useAppAccess } from "../context/AppAccessContext";
 import type { Profile } from "../types/profile";
 import { ProfileAvatar } from "./ProfileAvatar";
-import { ProfileNotificationBadge } from "./profile/ProfileUi";
 import { AppTopNavMoreMenu, animateAppTopNavMoreMenuClose } from "./AppTopNavMoreMenu";
 import { AppTopNavProfileMenuPanel } from "./AppTopNavProfileMenu";
-import { AppTopNavFriendsBar } from "./AppTopNavFriendsBar";
-import { AppTopNavFriendsChevron } from "./AppTopNavFriendsChevron";
-import { AppTopNavDonatePill } from "./AppTopNavDonatePill";
-import { useFriendsMenu } from "../context/FriendsMenuContext";
 import {
   animateNavLinkHover,
   animateToolbarIconHover,
@@ -46,25 +38,20 @@ interface AppTopNavProps {
   devMode?: boolean;
   onNavigate: (id: string) => void;
   badgeCounts?: Record<string, number>;
-  alertDots?: readonly string[];
-  profileFriendAlertCount?: number;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onOpenSearch: () => void;
   onCloseSearch?: () => void;
   searchActive: boolean;
   onSwitchProfile: () => void;
-  onLogout: () => void;
 }
 
 const PRIMARY_NAV_IDS = [
   "home",
   "film",
   "serie",
-  "sport",
   "cartoni",
   "anime",
-  "manga",
   "capsula",
 ] as const;
 
@@ -167,24 +154,19 @@ export function AppTopNav({
   devMode = false,
   onNavigate,
   badgeCounts,
-  alertDots,
-  profileFriendAlertCount = 0,
   searchQuery,
   onSearchChange,
   onOpenSearch,
   onCloseSearch,
   searchActive,
   onSwitchProfile,
-  onLogout,
 }: AppTopNavProps) {
   const innerRef = useRef<HTMLDivElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const altroButtonRef = useRef<HTMLButtonElement>(null);
   const { hasStreaming } = useAddons();
-  const { isGuest } = useAppAccess();
   const inputRef = useRef<HTMLInputElement>(null);
-  const friendsDockRef = useRef<HTMLDivElement>(null);
   const profileMenuPanelRef = useRef<HTMLDivElement>(null);
   const profileMenuAnchorRef = useRef<HTMLElement | null>(null);
   const altroMorePanelRef = useRef<HTMLDivElement>(null);
@@ -195,23 +177,11 @@ export function AppTopNav({
     width: number;
   } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const {
-    open: friendsMenuOpen,
-    closeMenu: closeFriendsMenu,
-    registerAnchor,
-    toggleMenu: toggleFriendsMenu,
-    friends,
-    onlineCount,
-  } = useFriendsMenu();
   const { isMobileDevice } = useMobileDevice();
   const { isCompactShell } = useCompactShell();
   const showDesktopChrome = !isCompactShell;
 
-  useEffect(() => {
-    registerAnchor(friendsDockRef.current);
-  }, [registerAnchor]);
-
-  const sections = getNavSections(profile, hasStreaming, devMode, isGuest);
+  const sections = getNavSections(profile, hasStreaming, devMode);
   const navById = useMemo(() => {
     const map = new Map<string, NavItem>();
     for (const section of sections) {
@@ -300,7 +270,6 @@ export function AppTopNav({
 
   const toggleProfileMenu = useCallback(
     (anchor: HTMLElement | null) => {
-      closeFriendsMenu();
       if (profileMenuOpen) {
         closeProfileMenu();
         return;
@@ -311,7 +280,6 @@ export function AppTopNav({
       setProfileMenuOpen(true);
     },
     [
-      closeFriendsMenu,
       closeMoreMenu,
       closeProfileMenu,
       moreOpen,
@@ -326,7 +294,6 @@ export function AppTopNav({
       return;
     }
     closeProfileMenu();
-    closeFriendsMenu();
     setMoreOpen(true);
   };
 
@@ -336,12 +303,6 @@ export function AppTopNav({
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [profileMenuOpen, updateProfileMenuPos]);
-
-  useEffect(() => {
-    if (!friendsMenuOpen) return;
-    closeProfileMenu();
-    if (moreOpen) closeMoreMenu();
-  }, [closeMoreMenu, closeProfileMenu, friendsMenuOpen, moreOpen]);
 
   useEffect(() => {
     if (searchActive) {
@@ -449,72 +410,6 @@ export function AppTopNav({
             </span>
           </button>
 
-          {!searchActive && (
-            <>
-              <div className={`app-top-nav__friends-zone relative shrink-0 ${showDesktopChrome ? "block" : "hidden"}`}>
-                <div
-                  ref={friendsDockRef}
-                  className="glass-header app-top-nav__left-dock flex items-center gap-1 p-1.5"
-                >
-                  <AppTopNavFriendsBar />
-
-                  <span
-                    className="app-top-nav__left-dock-divider h-6 w-px shrink-0"
-                    aria-hidden
-                  />
-
-                  <AppTopNavFriendsChevron />
-                </div>
-              </div>
-
-              <div className={`app-top-nav__friends-zone relative shrink-0 ${showDesktopChrome ? "hidden" : "block"}`}>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    toggleFriendsMenu(event.currentTarget);
-                  }}
-                  aria-expanded={friendsMenuOpen}
-                  aria-haspopup="dialog"
-                  aria-label={
-                    friends.length > 0
-                      ? `Amici, ${onlineCount} online`
-                      : "Apri menu amici"
-                  }
-                  className={`glass-header app-top-nav__friends-mobile-btn flex items-center gap-1.5 rounded-full transition-colors ${
-                    isMobileDevice
-                      ? "h-11 px-2.5"
-                      : "h-10 px-2"
-                  } ${friendsMenuOpen ? "app-top-nav__friends-mobile-btn--open" : ""}`}
-                >
-                  <span className="app-top-nav__friends-mobile-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-                    <Users className="app-top-nav__chrome-fg h-4 w-4" strokeWidth={1.85} />
-                  </span>
-                  {friends.length > 0 ? (
-                    <span className="min-w-0 text-left leading-tight">
-                      <span className="app-top-nav__chrome-fg-strong block text-[11px] font-medium">
-                        {onlineCount} online
-                      </span>
-                      <span className="app-top-nav__chrome-fg-muted block text-[10px]">
-                        {friends.length} amici
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="app-top-nav__chrome-fg text-[11px] font-medium">
-                      Amici
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`app-top-nav__friends-mobile-chevron app-top-nav__chrome-fg-muted h-4 w-4 shrink-0 transition-transform duration-300 ${
-                      friendsMenuOpen ? "rotate-180" : ""
-                    }`}
-                    strokeWidth={2.25}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-            </>
-          )}
         </div>
 
         {searchActive ? (
@@ -620,7 +515,6 @@ export function AppTopNav({
                     activeId={activeId}
                     primaryNav={primaryNav}
                     moreNav={moreNav}
-                    alertDots={alertDots}
                     includePrimary={false}
                     className="right-0"
                     onNavigate={onNavigate}
@@ -629,7 +523,6 @@ export function AppTopNav({
                 )}
               </div>
 
-              <AppTopNavDonatePill />
 
               <div
                 ref={toolbarRef}
@@ -666,7 +559,6 @@ export function AppTopNav({
                   <NavToolbarButton
                     onClick={() => {
                       closeProfileMenu();
-                      closeFriendsMenu();
                       onNavigate("profile");
                     }}
                     slidingActive={activeId === "profile"}
@@ -694,17 +586,12 @@ export function AppTopNav({
                       size="sm"
                       className="pointer-events-none !h-full !w-full !rounded-full"
                     />
-                    <ProfileNotificationBadge
-                      count={profileFriendAlertCount}
-                      className="absolute -right-0.5 -top-0.5 z-[1]"
-                    />
-                  </NavToolbarButton>
+                                      </NavToolbarButton>
                 </div>
               </div>
             </div>
 
             <div className={`app-top-nav__actions pointer-events-auto ml-auto flex shrink-0 items-center gap-1.5 ${showDesktopChrome ? "hidden" : "flex"}`}>
-              <AppTopNavDonatePill compact={isMobileDevice} />
 
               <NavToolbarButton
                 onClick={onOpenSearch}
@@ -724,11 +611,7 @@ export function AppTopNav({
                 }`}
               >
                 <ProfileAvatar profile={profile} size="sm" />
-                <ProfileNotificationBadge
-                  count={profileFriendAlertCount}
-                  className="absolute -right-0.5 -top-0.5 z-[1]"
-                />
-              </NavToolbarButton>
+                              </NavToolbarButton>
             </div>
           </>
         )}
@@ -755,10 +638,6 @@ export function AppTopNav({
               onSwitchProfile={() => {
                 closeProfileMenu();
                 onSwitchProfile();
-              }}
-              onLogout={() => {
-                closeProfileMenu();
-                onLogout();
               }}
             />
           </div>,

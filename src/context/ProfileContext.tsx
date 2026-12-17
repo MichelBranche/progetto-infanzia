@@ -21,7 +21,6 @@ import {
   type Profile,
   type UpdateProfileInput,
 } from "../types/profile";
-import { GUEST_PROFILE, GUEST_PROFILE_ID } from "../lib/guestProfile";
 
 interface ProfileContextValue {
   profiles: Profile[];
@@ -40,7 +39,6 @@ interface ProfileContextValue {
   createNewProfile: (input: CreateProfileInput) => Promise<Profile>;
   updateExistingProfile: (id: string, input: UpdateProfileInput) => Promise<Profile>;
   removeProfile: (id: string) => Promise<void>;
-  enterGuestSession: () => void;
   isParent: boolean;
 }
 
@@ -60,7 +58,6 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       setProfiles(data);
       setActiveProfile((current) => {
         if (!current) return current;
-        if (current.id === GUEST_PROFILE_ID) return current;
         const fresh = data.find((p) => p.id === current.id);
         if (!fresh) {
           sessionStorage.removeItem(ACTIVE_PROFILE_KEY);
@@ -81,29 +78,14 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [refreshProfiles]);
 
   useEffect(() => {
-    const onCloudSync = (event: Event) => {
-      const profileId = (event as CustomEvent<{ profileId?: string }>).detail?.profileId;
-      void refreshProfiles().then(() => {
-        if (!profileId || activeProfile) return;
-        void fetchProfiles().then((data) => {
-          const synced = data.find((p) => p.id === profileId);
-          if (synced) {
-            setActiveProfile(synced);
-            sessionStorage.setItem(ACTIVE_PROFILE_KEY, synced.id);
-          }
-        });
-      });
-    };
     const onProfilesChanged = () => {
       void refreshProfiles();
     };
-    window.addEventListener("branchefy:cloud-sync-complete", onCloudSync);
     window.addEventListener("branchefy:profiles-changed", onProfilesChanged);
     return () => {
-      window.removeEventListener("branchefy:cloud-sync-complete", onCloudSync);
       window.removeEventListener("branchefy:profiles-changed", onProfilesChanged);
     };
-  }, [refreshProfiles, activeProfile]);
+  }, [refreshProfiles]);
 
   const selectProfile = useCallback((profile: Profile) => {
     if (isManaging) return;
@@ -160,13 +142,6 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [refreshProfiles, activeProfile?.id],
   );
 
-  const enterGuestSession = useCallback(() => {
-    setActiveProfile(GUEST_PROFILE);
-    setPendingProfile(null);
-    sessionStorage.setItem(ACTIVE_PROFILE_KEY, GUEST_PROFILE_ID);
-    setIsManaging(false);
-  }, []);
-
   const removeProfile = useCallback(
     async (id: string) => {
       await deleteProfile(id);
@@ -196,7 +171,6 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       createNewProfile,
       updateExistingProfile,
       removeProfile,
-      enterGuestSession,
       isParent: activeProfile ? isParentProfile(activeProfile) : false,
     }),
     [
@@ -214,7 +188,6 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       createNewProfile,
       updateExistingProfile,
       removeProfile,
-      enterGuestSession,
     ],
   );
 

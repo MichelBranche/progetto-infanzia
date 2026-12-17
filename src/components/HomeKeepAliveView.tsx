@@ -9,7 +9,6 @@ import { HeroBanner } from "./HeroBanner";
 import { MediaRow } from "./MediaRow";
 import { RaiplayLiveHomeRow } from "./RaiplayLiveHomeRow";
 import { HeroSkeleton, RowSkeleton } from "./Skeleton";
-import { MangaPromoBanner } from "./MangaPromoBanner";
 import { PlatformPromoBanner } from "./PlatformPromoBanner";
 import {
   ARCHIVIO_CARTONI_LOGO,
@@ -53,8 +52,6 @@ interface HomeKeepAliveViewProps {
   top10Row: HomeTop10Row | null;
   liveHomeRow: HomeCatalogRow | null;
   homeCatalogRows: HomeCatalogRow[];
-  homeCatalogRowsBeforeManga: HomeCatalogRow[];
-  homeCatalogRowsAfterManga: HomeCatalogRow[];
   streamingError: string | null;
   hasStreaming: boolean;
   platformPromoVariant: PlatformPromoVariant;
@@ -67,7 +64,6 @@ interface HomeKeepAliveViewProps {
   onToggleStreamingList: (preview: StremioMetaPreview) => void;
   onOpenMyList: () => void;
   onOpenCartoni: () => void;
-  onOpenManga: () => void;
 }
 
 /**
@@ -110,8 +106,6 @@ export const HomeKeepAliveView = memo(
     top10Row,
     liveHomeRow,
     homeCatalogRows,
-    homeCatalogRowsBeforeManga,
-    homeCatalogRowsAfterManga,
     streamingError,
     hasStreaming,
     platformPromoVariant,
@@ -124,7 +118,6 @@ export const HomeKeepAliveView = memo(
     onToggleStreamingList,
     onOpenMyList,
     onOpenCartoni,
-    onOpenManga,
   }: HomeKeepAliveViewProps) {
     const heroPaused = !show || overlayPaused;
     return (
@@ -198,76 +191,33 @@ export const HomeKeepAliveView = memo(
         <div className="lf-home-content relative">
           {(homeCatalogRows.length > 0 || streamingError) && (
             <div className="relative space-y-1 overflow-visible">
-              {homeCatalogRowsBeforeManga.map((row, i) => (
-                  <MediaRow
-                    key={row.key}
-                    index={String(i + 1).padStart(2, "0")}
-                    title={row.title}
-                    titleLogo={
-                      isArchivioCartoniRow(row.key, row.title)
-                        ? ARCHIVIO_CARTONI_LOGO
-                        : undefined
-                    }
-                    subtitle={row.subtitle}
-                    items={row.items}
-                    animateEntrance={animateEntrance}
-                    onPlay={onPlay}
-                    onPlayStreaming={onPlayStreaming}
-                    onOpenDetail={onOpenDetail}
-                    onOpenSeries={onOpenSeries}
-                    onToggleStreamingList={onToggleStreamingList}
-                    actionLabel={
-                      row.key === "favorites"
-                        ? "Vedi tutto"
-                        : row.key === "home-cartoni"
-                          ? "Esplora"
-                          : undefined
-                    }
-                    onActionClick={
-                      row.key === "favorites"
-                        ? onOpenMyList
-                        : row.key === "home-cartoni"
-                          ? onOpenCartoni
-                          : undefined
-                    }
-                  />
-              ))}
-              <MangaPromoBanner onExplore={onOpenManga} />
-              {homeCatalogRowsAfterManga.map((row, i) => (
-                  <MediaRow
-                    key={row.key}
-                    index={String(
-                      homeCatalogRowsBeforeManga.length + i + 1,
-                    ).padStart(2, "0")}
-                    title={row.title}
-                    titleLogo={
-                      isArchivioCartoniRow(row.key, row.title)
-                        ? ARCHIVIO_CARTONI_LOGO
-                        : undefined
-                    }
-                    subtitle={row.subtitle}
-                    items={row.items}
-                    animateEntrance={animateEntrance}
-                    onPlay={onPlay}
-                    onPlayStreaming={onPlayStreaming}
-                    onOpenDetail={onOpenDetail}
-                    onOpenSeries={onOpenSeries}
-                    onToggleStreamingList={onToggleStreamingList}
-                    actionLabel={
-                      row.key === "favorites"
-                        ? "Vedi tutto"
-                        : row.key === "home-cartoni"
-                          ? "Esplora"
-                          : undefined
-                    }
-                    onActionClick={
-                      row.key === "favorites"
-                        ? onOpenMyList
-                        : row.key === "home-cartoni"
-                          ? onOpenCartoni
-                          : undefined
-                    }
-                  />
+              {homeCatalogRows.map((row, i) => (
+                <MediaRow
+                  key={row.key}
+                  index={String(i + 1).padStart(2, "0")}
+                  title={row.title}
+                  titleLogo={
+                    isArchivioCartoniRow(row.key, row.title)
+                      ? ARCHIVIO_CARTONI_LOGO
+                      : undefined
+                  }
+                  subtitle={row.subtitle}
+                  items={row.items}
+                  animateEntrance={animateEntrance}
+                  onPlay={onPlay}
+                  onPlayStreaming={onPlayStreaming}
+                  onOpenDetail={onOpenDetail}
+                  onOpenSeries={onOpenSeries}
+                  onToggleStreamingList={onToggleStreamingList}
+                  actionLabel={
+                    row.key === "favorites" ? "Vedi tutto" :
+                    row.key === "home-cartoni" ? "Esplora" : undefined
+                  }
+                  onActionClick={
+                    row.key === "favorites" ? onOpenMyList :
+                    row.key === "home-cartoni" ? onOpenCartoni : undefined
+                  }
+                />
               ))}
             </div>
           )}

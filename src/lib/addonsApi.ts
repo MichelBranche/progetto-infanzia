@@ -1,4 +1,5 @@
-import { runtimeInvoke as invoke, usesBackendApi } from "./runtimeInvoke";
+import { isTauri } from "@tauri-apps/api/core";
+import { runtimeInvoke as invoke } from "./runtimeInvoke";
 import { normalizePlaybackUrl } from "./streamUrl";
 import type {
   DebridConfig,
@@ -17,12 +18,12 @@ import type {
 } from "../types/stremio";
 import type { CanPlayResult } from "./parentalApi";
 import type { PlayerStreamAudioLanguage } from "./playerAudioLanguage";
-import type { AchievementUnlock } from "./achievements";
-import { isWatchCompletedRatio, streamingCompletionKey } from "./achievements";
-import { recordCompletion } from "./achievementsApi";
 import type { StreamingListInput } from "./myList";
 import {
+  getDevStreamingWatchProgress,
+  listDevStreamingContinue,
   listDevStreamingList,
+  listDevStreamingTitleProgress,
   listDevStreamingWatchHistory,
   saveDevStreamingWatchProgress,
   toggleDevStreamingList,
@@ -372,32 +373,13 @@ export async function resolveMediasetStream(
 export async function saveStreamingWatchProgress(
   profileId: string,
   input: StreamingWatchProgressInput,
-): Promise<AchievementUnlock[]> {
-  if (!usesBackendApi()) {
-    saveDevStreamingWatchProgress(profileId, input);
-  } else {
+): Promise<void> {
+  if (isTauri()) {
     await invoke("update_streaming_watch_progress_cmd", { profileId, input });
+  } else {
+    saveDevStreamingWatchProgress(profileId, input);
   }
-
-  const { upsertCloudStreamingProgress } = await import("./cloudStreamingProgress");
-  void upsertCloudStreamingProgress(input).then(() => {
-    window.dispatchEvent(new CustomEvent("branchefy:streaming-progress-changed"));
-  });
-
-  if (!isWatchCompletedRatio(input.positionSecs, input.durationSecs)) {
-    return [];
-  }
-
-  try {
-    return await recordCompletion(
-      profileId,
-      streamingCompletionKey(input),
-      "streaming",
-      input.titleName,
-    );
-  } catch {
-    return [];
-  }
+  window.dispatchEvent(new CustomEvent("branchefy:streaming-progress-changed"));
 }
 
 export async function getStreamingWatchProgress(
@@ -408,40 +390,15 @@ export async function getStreamingWatchProgress(
   slug: string,
   videoId: string,
 ): Promise<[number, number | null] | null> {
-  const local = await invoke<[number, number | null] | null>(
-    "get_streaming_watch_progress_cmd",
-    {
-      profileId,
-      catalogPrefix,
-      contentType,
-      titleId,
-      slug,
-      videoId,
-    },
-  ).catch(() => null);
-
-  const { fetchCloudStreamingContinue } = await import("./cloudStreamingProgress");
-  const { continueItemKey } = await import("./streamingProgressKey");
-  const cloudItems = await fetchCloudStreamingContinue(200);
-  const key = continueItemKey({
-    catalogPrefix,
-    contentType,
-    titleId,
-    slug,
-    videoId,
-    titleName: "",
-    positionSecs: 0,
-    updatedAt: "",
-  });
-  const cloud = cloudItems.find((item) => continueItemKey(item) === key);
-
-  if (!local && !cloud) return null;
-  if (!local) return [cloud!.positionSecs, cloud!.durationSecs ?? null];
-  if (!cloud) return local;
-  if (cloud.positionSecs > local[0]) {
-    return [cloud.positionSecs, cloud.durationSecs ?? local[1]];
+  if (!isTauri()) {
+    return getDevStreamingWatchProgress(
+      profileId, catalogPrefix, contentType, titleId, slug, videoId,
+    );
   }
-  return local;
+  return invoke<[number, number | null] | null>(
+    "get_streaming_watch_progress_cmd",
+    { profileId, catalogPrefix, contentType, titleId, slug, videoId },
+  );
 }
 
 export async function listStreamingTitleProgress(
@@ -451,12 +408,11 @@ export async function listStreamingTitleProgress(
   titleId: string,
   slug: string,
 ): Promise<StreamingEpisodeProgress[]> {
+  if (!isTauri()) {
+    return listDevStreamingTitleProgress(profileId, catalogPrefix, contentType, titleId, slug);
+  }
   return invoke<StreamingEpisodeProgress[]>("list_streaming_title_progress_cmd", {
-    profileId,
-    catalogPrefix,
-    contentType,
-    titleId,
-    slug,
+    profileId, catalogPrefix, contentType, titleId, slug,
   });
 }
 
@@ -464,12 +420,9 @@ export async function getStreamingWatchHistory(
   profileId: string,
   limit = 50,
 ): Promise<StreamingContinueItem[]> {
-  if (!usesBackendApi()) {
-    return listDevStreamingWatchHistory(profileId, limit);
-  }
+  if (!isTauri()) return listDevStreamingWatchHistory(profileId, limit);
   return invoke<StreamingContinueItem[]>("get_streaming_watch_history_cmd", {
-    profileId,
-    limit,
+    profileId, limit,
   });
 }
 
@@ -477,8 +430,10 @@ export async function getStreamingContinue(
   profileId: string,
   limit = 20,
 ): Promise<StreamingContinueItem[]> {
-  const { getMergedStreamingContinue } = await import("./cloudStreamingProgress");
-  return getMergedStreamingContinue(profileId, limit);
+  if (!isTauri()) return listDevStreamingContinue(profileId, limit);
+  return invoke<StreamingContinueItem[]>("get_streaming_continue_cmd", {
+    profileId, limit,
+  });
 }
 
 export async function canPlayAddon(
@@ -581,9 +536,7 @@ export async function resolveTorrentSource(
 export async function listStreamingList(
   profileId: string,
 ): Promise<StremioMetaPreview[]> {
-  if (!usesBackendApi()) {
-    return listDevStreamingList(profileId);
-  }
+  if (!isTauri()) return listDevStreamingList(profileId);
   return invoke<StremioMetaPreview[]>("list_streaming_list_cmd", { profileId });
 }
 
@@ -591,8 +544,6 @@ export async function toggleStreamingList(
   profileId: string,
   item: StreamingListInput,
 ): Promise<boolean> {
-  if (!usesBackendApi()) {
-    return toggleDevStreamingList(profileId, item);
-  }
+  if (!isTauri()) return toggleDevStreamingList(profileId, item);
   return invoke<boolean>("toggle_streaming_list_cmd", { profileId, item });
 }

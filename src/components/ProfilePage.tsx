@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Clock, Library, Loader2, Trophy, Users, X } from "lucide-react";
+import { Clock, Library, Loader2, X } from "lucide-react";
 import type { Profile } from "../types/profile";
 import type { StremioMetaPreview } from "../types/stremio";
 import { MediaGrid } from "./MediaGrid";
-import { FriendsPage } from "./FriendsPage";
-import type { FriendProfileTarget } from "./chat/FriendProfileSheet";
+
+
 import { ProfileHero } from "./profile/ProfileHero";
 import { ProfileEmptyState, ProfileTabBar } from "./profile/ProfileUi";
 import { getStreamingWatchHistory } from "../lib/addonsApi";
@@ -15,23 +15,23 @@ import {
 } from "../lib/unifiedBrowse";
 import { streamingBrowseItem } from "../lib/streamingBrowse";
 import { markStreamingInMyList } from "../lib/myList";
-import type { WatchPartySession } from "../types/watchParty";
+
 import { useProfile } from "../context/ProfileContext";
-import { useCloudAccount } from "../context/CloudAccountContext";
-import { useCloudFriendPresence } from "../hooks/useFriendPresence";
-import { useLanFriendPresence } from "../hooks/useLanFriendPresence";
+
+
+
 import {
   ProfileCustomizeForm,
   valueFromProfile,
 } from "./profile/ProfileCustomizeForm";
 import { applyProfileCustomization } from "../lib/profileCustomization";
 import { PROFILE_CARD } from "./profile/ProfileUi";
-import { AchievementsPanel } from "./profile/AchievementsPanel";
-import { useAchievements } from "../hooks/useAchievements";
-import { isLanFeaturesEnabled } from "../lib/platform";
-import { listCloudFriends } from "../lib/cloudFriends";
 
-export type ProfileTab = "watched" | "list" | "friends" | "achievements";
+
+
+
+
+export type ProfileTab = "watched" | "list";
 
 interface ProfilePageProps {
   profile: Profile;
@@ -42,16 +42,11 @@ interface ProfilePageProps {
   streamingListKeys: Set<string>;
   onPlayStreaming: (preview: StremioMetaPreview) => void;
   onToggleStreamingList?: (preview: StremioMetaPreview) => void;
-  onJoinSession?: (session: WatchPartySession) => void;
-  onOpenFriendProfile?: (friend: FriendProfileTarget) => void;
-  pendingFriendRequests?: number;
 }
 
 const tabs: { id: ProfileTab; label: string; icon: typeof Clock }[] = [
   { id: "watched", label: "Guardati", icon: Clock },
   { id: "list", label: "La mia lista", icon: Library },
-  { id: "friends", label: "Amici", icon: Users },
-  { id: "achievements", label: "Traguardi", icon: Trophy },
 ];
 
 export function ProfilePage({
@@ -63,22 +58,8 @@ export function ProfilePage({
   streamingListKeys,
   onPlayStreaming,
   onToggleStreamingList,
-  onJoinSession,
-  onOpenFriendProfile,
-  pendingFriendRequests = 0,
 }: ProfilePageProps) {
   const { refreshProfiles } = useProfile();
-  const { profile: cloudProfile } = useCloudAccount();
-  const friendsTabActive = activeTab === "friends";
-  const cloudPresence = useCloudFriendPresence(true);
-  const lanPresence = useLanFriendPresence(
-    profileId,
-    profile.name,
-    friendsTabActive && isLanFeaturesEnabled(),
-    cloudPresence.friends,
-    cloudProfile?.friendCode,
-    cloudProfile?.avatarUrl,
-  );
 
   const [customizing, setCustomizing] = useState(false);
   const [customizeError, setCustomizeError] = useState<string | null>(null);
@@ -87,27 +68,6 @@ export function ProfilePage({
     Awaited<ReturnType<typeof getStreamingWatchHistory>>
   >([]);
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [achievementFriendsBoost, setAchievementFriendsBoost] = useState(0);
-
-  const achievements = useAchievements(profileId, achievementFriendsBoost);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const cloudFriends = cloudProfile ? await listCloudFriends() : [];
-        if (!cancelled) {
-          setAchievementFriendsBoost(cloudFriends.length);
-        }
-      } catch {
-        if (!cancelled) setAchievementFriendsBoost(0);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId, cloudProfile, friendsTabActive, activeTab]);
-
   useEffect(() => {
     let cancelled = false;
     setHistoryLoading(true);
@@ -139,17 +99,12 @@ export function ProfilePage({
     );
   }, [streamingList, streamingListKeys]);
 
-  const onlineFriendsCount =
-    (cloudProfile ? cloudPresence.onlineCount : 0) +
-    (friendsTabActive ? lanPresence.onlineCount : 0);
-
   return (
     <div className="pb-16">
       <ProfileHero
         profile={profile}
         watchedCount={watchedItems.length}
         listCount={listItems.length}
-        onlineFriendsCount={onlineFriendsCount}
         onCustomize={() => {
           setCustomizeError(null);
           setCustomizing(true);
@@ -162,7 +117,6 @@ export function ProfilePage({
             tabs={tabs}
             active={activeTab}
             onChange={onTabChange}
-            badge={{ friends: pendingFriendRequests }}
           />
         </div>
       </div>
@@ -211,41 +165,9 @@ export function ProfilePage({
             </div>
           )}
 
-          {activeTab === "friends" && (
-            <FriendsPage
-              embedded
-              profileId={profileId}
-              profileName={profile.name}
-              onJoinSession={onJoinSession}
-              onOpenFriendProfile={onOpenFriendProfile}
-              cloudOnline={cloudPresence.onlineFriends}
-              cloudOffline={cloudPresence.offlineFriends}
-              cloudPresenceLoading={cloudPresence.loading}
-              onRefreshCloudPresence={cloudPresence.refresh}
-              lanOnline={lanPresence.onlineFriends}
-              lanOffline={lanPresence.offlineFriends}
-              lanPresenceLoading={lanPresence.loading}
-              onRefreshLanPresence={() => void lanPresence.refresh(true)}
-              onFriendsChanged={() => {
-                void (async () => {
-                  try {
-                    const cloudFriends = cloudProfile ? await listCloudFriends() : [];
-                    setAchievementFriendsBoost(cloudFriends.length);
-                  } catch {
-                    setAchievementFriendsBoost(0);
-                  }
-                  await achievements.sync();
-                })();
-              }}
-            />
-          )}
 
-          {activeTab === "achievements" && (
-            <AchievementsPanel
-              state={achievements.state}
-              loading={achievements.loading}
-            />
-          )}
+
+
         </div>
       </div>
 

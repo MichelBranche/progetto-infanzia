@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Blocks,
-  Cloud,
   Globe,
   KeyRound,
   Lock,
@@ -18,7 +17,6 @@ import { setProfilePin, removeProfilePin } from "../lib/profilesApi";
 import { fetchSettings, updateSettings } from "../lib/settingsApi";
 import { ParentalLimitsPanel } from "./ParentalLimitsPanel";
 import { AppUpdaterSection } from "./AppUpdaterSection";
-import { CloudAuthPanel } from "./CloudAuthPanel";
 import { AddonManagerPanel } from "./AddonManagerPanel";
 import { DebridPanel } from "./DebridPanel";
 import { STREMIO_ADDONS_ENABLED } from "../lib/features";
@@ -40,7 +38,7 @@ interface SettingsPageProps {
   profileId: string;
 }
 
-type SettingsTabId = "aspect" | "account" | "streaming" | "family" | "app";
+type SettingsTabId = "aspect" | "streaming" | "family" | "app";
 
 const TABS: Array<{
   id: SettingsTabId;
@@ -56,13 +54,7 @@ const TABS: Array<{
     title: "Aspetto",
     subtitle: "Tema interfaccia e aurora animata",
   },
-  {
-    id: "account",
-    label: "Account",
-    icon: Cloud,
-    title: "Account",
-    subtitle: "Accesso cloud e PIN profilo genitore",
-  },
+
   {
     id: "streaming",
     label: "Streaming",
@@ -259,66 +251,6 @@ export function SettingsPage({ profileId }: SettingsPageProps) {
                   </>
                 )}
 
-                {activeTab === "account" && (
-                  <>
-                    <CloudAuthPanel />
-                    <SettingsSection
-                      variant="ink"
-                      icon={Lock}
-                      title="PIN profilo genitore"
-                      description="Protegge l'accesso al profilo genitore e alle impostazioni"
-                    >
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <SettingsInput
-                          value={currentPin}
-                          onChange={(e) =>
-                            setCurrentPin(e.target.value.replace(/\D/g, ""))
-                          }
-                          placeholder="PIN attuale"
-                          maxLength={8}
-                          inputMode="numeric"
-                        />
-                        <SettingsInput
-                          value={pin}
-                          onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                          placeholder="Nuovo PIN"
-                          maxLength={8}
-                          inputMode="numeric"
-                        />
-                        <SettingsInput
-                          value={pinConfirm}
-                          onChange={(e) =>
-                            setPinConfirm(e.target.value.replace(/\D/g, ""))
-                          }
-                          placeholder="Conferma PIN"
-                          maxLength={8}
-                          inputMode="numeric"
-                          className="sm:col-span-2"
-                        />
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <SettingsButton
-                          variant="primary"
-                          className="settings-ink-btn-primary"
-                          onClick={() => void handleSetPin()}
-                        >
-                          Salva PIN
-                        </SettingsButton>
-                        <SettingsButton
-                          variant="secondary"
-                          className="settings-ink-btn-secondary"
-                          onClick={() => void handleRemovePin()}
-                        >
-                          Rimuovi PIN
-                        </SettingsButton>
-                      </div>
-                      {pinMessage && (
-                        <p className="mt-3 text-[13px] text-text-secondary">{pinMessage}</p>
-                      )}
-                    </SettingsSection>
-                  </>
-                )}
-
                 {activeTab === "streaming" && STREMIO_ADDONS_ENABLED && (
                   <>
                     <SettingsSection
@@ -339,13 +271,32 @@ export function SettingsPage({ profileId }: SettingsPageProps) {
                 )}
 
                 {activeTab === "family" && (
-                  <SettingsSection
-                    icon={Shield}
-                    title="Limiti profili bambino"
-                    description="Tempo giornaliero e fascia oraria consentita"
-                  >
-                    <ParentalLimitsPanel parentProfileId={profileId} />
-                  </SettingsSection>
+                  <>
+                    <SettingsSection
+                      variant="ink"
+                      icon={Lock}
+                      title="PIN profilo genitore"
+                      description="Protegge l'accesso al profilo genitore e alle impostazioni"
+                    >
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <SettingsInput value={currentPin} onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ""))} placeholder="PIN attuale" maxLength={8} inputMode="numeric" />
+                        <SettingsInput value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="Nuovo PIN" maxLength={8} inputMode="numeric" />
+                        <SettingsInput value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ""))} placeholder="Conferma PIN" maxLength={8} inputMode="numeric" className="sm:col-span-2" />
+                      </div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <SettingsButton variant="primary" className="settings-ink-btn-primary" onClick={() => void handleSetPin()}>Salva PIN</SettingsButton>
+                        <SettingsButton variant="secondary" className="settings-ink-btn-secondary" onClick={() => void handleRemovePin()}>Rimuovi PIN</SettingsButton>
+                      </div>
+                      {pinMessage && <p className="mt-3 text-[13px] text-text-secondary">{pinMessage}</p>}
+                    </SettingsSection>
+                    <SettingsSection
+                      icon={Shield}
+                      title="Limiti profili bambino"
+                      description="Tempo giornaliero e fascia oraria consentita"
+                    >
+                      <ParentalLimitsPanel parentProfileId={profileId} />
+                    </SettingsSection>
+                  </>
                 )}
 
                 {activeTab === "app" && (

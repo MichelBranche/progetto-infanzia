@@ -1,4 +1,4 @@
-import type { StremioMetaPreview, StreamingContinueItem, StreamingWatchProgressInput } from "../types/stremio";
+import type { StremioMetaPreview, StreamingContinueItem, StreamingEpisodeProgress, StreamingWatchProgressInput } from "../types/stremio";
 import type { StreamingListInput } from "./myList";
 import { streamingListKey } from "./myList";
 
@@ -132,4 +132,58 @@ export function toggleDevStreamingList(
   store[profileId] = items;
   writeListStore(store);
   return true;
+}
+
+
+export function listDevStreamingContinue(
+  profileId: string,
+  limit = 20,
+): StreamingContinueItem[] {
+  return (readWatchStore()[profileId] ?? [])
+    .filter((item) => {
+      if (item.positionSecs <= 5) return false;
+      return !item.durationSecs || item.durationSecs <= 0 ||
+        item.positionSecs / item.durationSecs < 0.92;
+    })
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .slice(0, limit);
+}
+
+export function getDevStreamingWatchProgress(
+  profileId: string,
+  catalogPrefix: string,
+  contentType: string,
+  titleId: string,
+  slug: string,
+  videoId: string,
+): [number, number | null] | null {
+  const item = (readWatchStore()[profileId] ?? []).find((row) =>
+    row.catalogPrefix === catalogPrefix &&
+    row.contentType === contentType &&
+    row.titleId === titleId &&
+    row.slug === slug &&
+    row.videoId === videoId
+  );
+  return item ? [item.positionSecs, item.durationSecs ?? null] : null;
+}
+
+export function listDevStreamingTitleProgress(
+  profileId: string,
+  catalogPrefix: string,
+  contentType: string,
+  titleId: string,
+  slug: string,
+): StreamingEpisodeProgress[] {
+  return (readWatchStore()[profileId] ?? [])
+    .filter((item) =>
+      item.catalogPrefix === catalogPrefix &&
+      item.contentType === contentType &&
+      item.titleId === titleId &&
+      item.slug === slug
+    )
+    .map((item) => ({
+      videoId: item.videoId,
+      positionSecs: item.positionSecs,
+      durationSecs: item.durationSecs,
+    }));
 }
